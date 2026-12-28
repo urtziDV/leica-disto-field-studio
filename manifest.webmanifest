@@ -1,7 +1,7 @@
 {
-  "name": "Leica DISTO Field · DXF",
-  "short_name": "DISTO DXF",
-  "description": "Levantamiento 2D y gálibos Z con Leica DISTO X4-1 y exportación DXF para AutoCAD y CADCraft.",
+  "name": "Leica DISTO · Field Studio",
+  "short_name": "DISTO Studio",
+  "description": "Estudio PWA offline de levantamiento 2D/3D, acotación de planos DXF y control de gálibos Z compatible con toda la gama Leica DISTO y exportación para AutoCAD / CADCraft.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0b111a",

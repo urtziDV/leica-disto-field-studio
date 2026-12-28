@@ -66,6 +66,8 @@ Type measurements directly into the **Perímetro**, **Plano DXF**, **Aéreos (Z)
 
 ## 3. 2D Floor Plan Surveying
 
+![2D Studio — Floor plan survey with perimeter, pillars, openings, and Z clearance alert](screenshots/01-studio-2d.png)
+
 ### Display Units
 Switch cleanly between **`Milímetros (mm)`** and **`Metros (m)`** in the project bar. All internal geometry is stored in **meters** (`+X` East, `+Y` North, `+Z` Up); toggling units only changes display, input, and default export formatting.
 
@@ -97,6 +99,8 @@ Track beams, overhead cranes, fire-protection pipes, HVAC ducts, and cable trays
 
 ## 4. Importing, Rescaling & Dimensioning DXF Plans
 
+![DXF sub-tab — Import, live unit rescaling, calibration, and line dimensioning](screenshots/03-plano-dxf.png)
+
 1. Click **`Cargar DXF`** in the project bar (or open the **`Plano DXF`** sub-tab).
 2. Supports **ASCII DXF (`R12`–`R2018`)** entities: `LINE`, `LWPOLYLINE`, `POLYLINE`, `CIRCLE`, `ARC`, `TEXT`, and `MTEXT` (`BLOCKS` are skipped to avoid duplicate geometry).
 3. **Massive drawings:** real-world drawings with hundreds of thousands of lines are persisted in **IndexedDB** (avoiding `localStorage` quota limits), framed using outlier-resistant bounds, and rendered via **length-bucketed SVG LOD** so panning and zooming stay smooth.
@@ -119,6 +123,8 @@ Fix it instantly **without re-importing**:
 
 ## 5. 3D Orbital Viewer & 3D Exports
 
+![3D orbital viewer showing translucent walls, overhead clearances, Z guide plane, and OBJ/DXF 3D exports](screenshots/02-visor-3d.png)
+
 Click **`Visor 3D`** on the canvas toolbar to convert your 2D survey (and optional DXF overlay) into an interactive offline 3D scene.
 
 ### Camera Controls
@@ -137,6 +143,8 @@ Click **`Visor 3D`** on the canvas toolbar to convert your 2D survey (and option
 ---
 
 ## 6. BLE → AutoCAD / CADCraft Bridge (Windows)
+
+![Active CAD Bridge toolbar with live telemetry pill after a simulated shot](screenshots/04-puente-cad.png)
 
 Streams every BLE measurement as keystrokes directly into the active **AutoCAD** or **CADCraft** command prompt:
 
@@ -170,6 +178,9 @@ From the **`Exportar`** sub-tab (or quick toolbar buttons):
 ## 8. BLE Monitor, Health Diagnostics & Leica Error Codes
 
 ### BLE Monitor & Health Diagnostics
+
+![Connection & Diagnostics — Live KPIs, health checks, and grouped BLE remote commands](screenshots/05-diagnostico-ble.png)
+
 Open the **`Monitor BLE y Diagnóstico`** tab for:
 - **Live telemetry:** direct distance, tilt angle, slope (`%`), horizontal distance, and vertical rise `Δh`.
 - **Traffic-light diagnostic cards (`OK / AVISO / FALLO`):**
@@ -182,6 +193,9 @@ Open the **`Monitor BLE y Diagnóstico`** tab for:
 - **`.TXT` Service Report:** downloadable or copyable report summarizing metadata, GATT channels, faults, and test results — ready to attach to Leica support tickets.
 
 ### Help & Leica Error Codes
+
+![Help & Errors — Quick hardware button guide and searchable Leica error code index](screenshots/06-ayuda-errores.png)
+
 Open **`Ayuda y Errores`** for:
 - Quick hardware button guide (including unlocking the keypad via **`ON/DIST` + `=`**).
 - Full Leica DISTO compatibility table.

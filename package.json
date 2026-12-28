@@ -1,0 +1,40 @@
+{
+  "name": "leica-disto-field-studio",
+  "version": "1.1.0",
+  "description": "Zero-dependency, 100% offline local PWA for Leica DISTO 2D/3D surveys, massive DXF dimensioning, and direct AutoCAD / CADCraft integration.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/urtziDV/leica-disto-field-studio.git"
+  },
+  "homepage": "https://github.com/urtziDV/leica-disto-field-studio#readme",
+  "bugs": {
+    "url": "https://github.com/urtziDV/leica-disto-field-studio/issues"
+  },
+  "keywords": [
+    "leica",
+    "disto",
+    "web-bluetooth",
+    "ble",
+    "hid",
+    "dxf",
+    "autocad",
+    "cadcraft",
+    "obj",
+    "3d-viewer",
+    "pwa",
+    "offline",
+    "surveying",
+    "robotics",
+    "zero-dependency"
+  ]
+}

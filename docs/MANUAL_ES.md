@@ -66,6 +66,8 @@ Puedes introducir cualquier cota manualmente en las pestañas **Perímetro**, **
 
 ## 3. Levantamiento de un plano 2D
 
+![Estudio 2D — Levantamiento con perímetro, pilares, accesos y alerta de gálibo Z](screenshots/01-studio-2d.png)
+
 ### Unidades del visor
 Usa el selector **`Milímetros (mm)` | `Metros (m)`** en la barra de proyecto. Todas las coordenadas internas se almacenan con precisión en **metros** (`+X` Este, `+Y` Norte, `+Z` Arriba); cambiar de unidad solo afecta a cómo se muestran e introducen los valores.
 
@@ -97,6 +99,8 @@ Ideal para vigas, puente grúa, tuberías PCI, conductos de clima y bandejas de 
 
 ## 4. Importar, reescalar y acotar planos DXF
 
+![Subpestaña DXF — Carga, escala en vivo, calibración y acotación de rayas](screenshots/03-plano-dxf.png)
+
 1. Pulsa **`Cargar DXF`** en la barra de proyecto (o entra en la subpestaña **`Plano DXF`**).
 2. Se admiten archivos **DXF ASCII (`R12`–`R2018`)** con entidades `LINE`, `LWPOLYLINE`, `POLYLINE`, `CIRCLE`, `ARC`, `TEXT` y `MTEXT` (los `BLOCKS` se ignoran para evitar geometría duplicada).
 3. **Planos grandes:** los DXF reales con cientos de miles de líneas se guardan automáticamente en **IndexedDB** (sin fallar por el límite de `localStorage`), se encuadran ignorando líneas atípicas y se dibujan mediante **LOD por longitud** para mantener fluidez total.
@@ -119,6 +123,8 @@ Tienes **dos soluciones instantáneas sin volver a importar**:
 
 ## 5. Visor 3D orbital y exportación 3D
 
+![Visor 3D orbital con muros translúcidos, elementos aéreos, plano guía Z y exportación OBJ/DXF 3D](screenshots/02-visor-3d.png)
+
 Pulsa **`Visor 3D`** en la barra superior del lienzo para convertir automáticamente tu levantamiento 2D (y opcionalmente el DXF importado) en una vista 3D interactiva sin conexión.
 
 ### Controles de cámara
@@ -137,6 +143,8 @@ Pulsa **`Visor 3D`** en la barra superior del lienzo para convertir automáticam
 ---
 
 ## 6. Puente BLE → AutoCAD / CADCraft (Windows)
+
+![Barra Puente CAD activa con telemetría en vivo tras simular un disparo](screenshots/04-puente-cad.png)
 
 Permite enviar cada medición BLE directamente como pulsaciones de teclado al comando activo de **AutoCAD** o **CADCraft**:
 
@@ -170,6 +178,9 @@ Desde la subpestaña **`Exportar`** (o los botones rápidos de la barra superior
 ## 8. Monitor BLE, Diagnóstico e Índice de Errores Leica
 
 ### Monitor BLE y Diagnóstico de Salud
+
+![Conexión y Diagnóstico — KPIs en vivo, pruebas de salud y comandos BLE en español](screenshots/05-diagnostico-ble.png)
+
 En la pestaña **`Monitor BLE y Diagnóstico`** dispones de:
 - **Lecturas en vivo:** distancia directa, inclinación, pendiente (`%`), horizontal y desnivel `Δh`.
 - **Tarjetas con semáforo (`OK / AVISO / FALLO`):**
@@ -182,6 +193,9 @@ En la pestaña **`Monitor BLE y Diagnóstico`** dispones de:
 - **Informe técnico `.TXT`:** exportable o copiable al portapapeles con todos los metadatos y eventos, ideal para adjuntar al servicio técnico (SAT) de Leica.
 
 ### Ayuda y Errores Leica
+
+![Ayuda y Errores — Guía rápida de botones e índice buscable de códigos Leica](screenshots/06-ayuda-errores.png)
+
 La pestaña **`Ayuda y Errores`** incluye:
 - Guía rápida de botones del DISTO (incluyendo cómo desbloquear el teclado pulsando **`ON/DIST` + `=`**).
 - Tabla de compatibilidad completa de la gama Leica DISTO.

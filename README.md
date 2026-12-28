@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="icon.svg" alt="Leica DISTO Field Studio" width="76" height="76">
+  <img src="icon.svg" alt="Leica DISTO Field Studio" width="78" height="78">
 
   # Leica DISTO · Field Studio
 
@@ -8,25 +8,54 @@
   <p>
     <a href="README.md"><strong>🇪🇸 Español</strong></a> ·
     <a href="README.en.md">🇬🇧 English</a> ·
-    <a href="docs/MANUAL_ES.md">📘 Manual de usuario (ES)</a> ·
-    <a href="docs/MANUAL_EN.md">📗 User Manual (EN)</a>
+    <a href="docs/MANUAL_ES.md">📘 Manual (ES)</a> ·
+    <a href="docs/MANUAL_EN.md">📗 Manual (EN)</a> ·
+    <a href="CHANGELOG.md">📋 Changelog</a>
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/Licencia-Apache%202.0-blue.svg" alt="Apache 2.0">
+    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Versi%C3%B3n-v1.1.0-0ea5e9.svg" alt="Version v1.1.0"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/Licencia-Apache%202.0-blue.svg" alt="Apache 2.0"></a>
+    <img src="https://img.shields.io/badge/JavaScript-ES2022%20%C2%B7%20ESM-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript ES2022 ESM">
+    <img src="https://img.shields.io/badge/HTML5%20%7C%20CSS3-Nativo-E34F26?logo=html5&logoColor=white" alt="HTML5 & CSS3">
+    <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2018.0.0-339933?logo=node.js&logoColor=white" alt="Node.js >= 18">
     <img src="https://img.shields.io/badge/Dependencias-0-brightgreen.svg" alt="Zero Dependencies">
-    <img src="https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white" alt="Node.js 18+">
-    <img src="https://img.shields.io/badge/Web%20Bluetooth-BLE%20%2F%20HID-0082FC?logo=bluetooth&logoColor=white" alt="Web Bluetooth">
+  </p>
+  <p>
+    <img src="https://img.shields.io/badge/Web%20Bluetooth-BLE%20%2F%20Yeti%20%2F%20HID-0082FC?logo=bluetooth&logoColor=white" alt="Web Bluetooth">
     <img src="https://img.shields.io/badge/PWA-100%25%20Offline-5A0FC8" alt="Offline PWA">
     <img src="https://img.shields.io/badge/Tests-44%2F44%20OK-success" alt="44/44 Tests Passing">
+    <a href="https://keepachangelog.com/es-ES/1.1.0/"><img src="https://img.shields.io/badge/Changelog-Keep%20a%20Changelog%201.1.0-E05735" alt="Keep a Changelog"></a>
+    <a href="https://semver.org/lang/es/"><img src="https://img.shields.io/badge/Versionado-SemVer%202.0.0-38bdf8" alt="SemVer 2.0.0"></a>
   </p>
 </div>
 
 ---
 
-## ¿Qué es Leica DISTO · Field Studio?
+## Tabla de contenidos
 
-Una estación de campo ligera que se ejecuta directamente en **Chrome o Edge** (**Windows y Android**) sin instalar paquetes de npm ni depender de Internet. Está pensada tanto para **planos de vivienda** como para **ingeniería industrial** (células de robótica, paletizado, control de gálibos aéreos y verificación de naves en **AutoCAD** o **CADCraft**).
+- [Descripción general](#descripción-general)
+- [Galería y demo visual](#galería-y-demo-visual)
+- [Stack técnico y estándares](#stack-técnico-y-estándares)
+- [Características principales](#características-principales)
+- [Modelos Leica DISTO compatibles](#modelos-leica-disto-compatibles)
+- [Formatos de exportación](#formatos-de-exportación)
+- [Instalación e inicio rápido](#instalación-e-inicio-rápido)
+- [Tests](#tests)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Versionado y Changelog](#versionado-y-changelog)
+- [Contribuir](#contribuir)
+- [Licencia](#licencia)
+
+---
+
+## Descripción general
+
+**Leica DISTO · Field Studio** es una estación de campo ligera que se ejecuta directamente en **Chrome o Edge** (**Windows y Android**) sin instalar paquetes de npm ni depender de Internet. Está diseñada tanto para **planos de vivienda** como para **ingeniería industrial** (células de robótica, paletizado, control de gálibos aéreos y verificación de naves en **AutoCAD** o **CADCraft**).
+
+<p align="center">
+  <img src="docs/screenshots/01-studio-2d.png" alt="Estudio 2D de Leica DISTO · Field Studio" width="100%">
+</p>
 
 ```mermaid
 flowchart LR
@@ -41,6 +70,35 @@ flowchart LR
 
 ---
 
+## Galería y demo visual
+
+| Estudio 2D y control de gálibos | Visor 3D orbital sin dependencias |
+| :---: | :---: |
+| ![Estudio 2D](docs/screenshots/01-studio-2d.png)<br><sub>Levantamiento 2D con perímetro, obstáculos en suelo, accesos y alerta de gálibo `Z_min`.</sub> | ![Visor 3D](docs/screenshots/02-visor-3d.png)<br><sub>Conversión instantánea 2D → 3D con plano guía `Z`, opacidad de muros, `.OBJ` y `DXF 3D`.</sub> |
+| **Importación, reescalado y acotación DXF** | **Puente BLE → AutoCAD / CADCraft (Windows)** |
+| ![Plano DXF](docs/screenshots/03-plano-dxf.png)<br><sub>Carga de planos DXF reales con selector de escala en vivo, `Calibrar` y cota nominal vs real.</sub> | ![Puente CAD](docs/screenshots/04-puente-cad.png)<br><sub>Envío directo de cada disparo BLE al cursor del CAD con telemetría en vivo (`d / θ / H`).</sub> |
+| **Conexión, Diagnóstico y Comandos BLE** | **Guía de botones y Códigos de error Leica** |
+| ![Diagnóstico BLE](docs/screenshots/05-diagnostico-ble.png)<br><sub>KPIs en vivo, pruebas guiadas de salud y botones de comandos BLE en español claro.</sub> | ![Ayuda y Errores](docs/screenshots/06-ayuda-errores.png)<br><sub>Guía rápida del hardware e índice buscable de los 17 códigos oficiales Leica (`156`–`340`).</sub> |
+
+---
+
+## Stack técnico y estándares
+
+| Categoría | Tecnología / Estándar | Detalle |
+| :--- | :--- | :--- |
+| **Lenguaje principal** | **JavaScript (ES2022 · ESM)** | `"type": "module"`, sin transpilación ni empaquetador |
+| **Interfaz y estilos** | **HTML5 semántico · CSS3** | Tema oscuro, CSS Grid/Flexbox, responsive y `<details>` nativo |
+| **Gráficos 2D / 3D** | **SVG · Canvas 2D HiDPI** | Motor LOD en SVG y renderizador orbital 3D propio (sin Three.js) |
+| **Servidor local** | **Node.js `>= 18.0.0`** | Solo módulos nativos (`node:http`, `node:fs`, `node:path`, `node:child_process`) |
+| **Conectividad** | **Web Bluetooth (GATT) · HID** | Servicio Leica `3ab10100`, protocolo **Yeti** y modo teclado Bluetooth |
+| **Persistencia offline** | **IndexedDB · localStorage · Service Worker** | Soporte de planos DXF masivos y ejecución 100 % offline (`PWA`) |
+| **Puente CAD (Windows)** | **PowerShell STA (`SendKeys`)** | Validación estricta por lista blanca en `/api/type-cad` |
+| **Estándares CAD** | **DXF R12 (`AC1009`) · Wavefront `.OBJ`** | CRLF, capas normalizadas y caras `3DFACE` |
+| **Calidad y testing** | **`node:test` + `node:assert/strict`** | 44 pruebas unitarias sin dependencias de terceros |
+| **Estándares del repo** | **SemVer `2.0.0` · Keep a Changelog `1.1.0`** | Mensajes bajo **Conventional Commits** |
+
+---
+
 ## Características principales
 
 - **Conectividad universal Leica DISTO (BLE / Yeti / HID)**
@@ -50,17 +108,16 @@ flowchart LR
 - **Puente BLE → AutoCAD / CADCraft (Windows)**
   - API local integrada en `server.js` (`/api/bridge-status`, `/api/type-cad`) que teclea cada disparo BLE directamente en la ventana activa del CAD en modo *horizontal*, *directa*, *desnivel* o *polar* (`@d<ang`), con validación estricta de caracteres.
 - **Estudio 2D y acotación de DXF reales masivos**
-  - Selector directo **`Milímetros (mm)` | `Metros (m)`** (geometría interna en metros `+X` Este, `+Y` Norte, `+Z` Arriba).
+  - Selector directo **`mm | m`** (geometría interna en metros `+X` Este, `+Y` Norte, `+Z` Arriba).
   - Rosa de direcciones, proyección horizontal `d·cos(θ)`, cierre automático, triangulación por diagonales, obstáculos en suelo, accesos/carpinterías y **elementos aéreos con alerta de gálibo `Z_min`**.
   - Importador **DXF ASCII** (`R12`–`R2018`) preparado para archivos de **cientos de miles de líneas**: persistencia en **IndexedDB**, encuadre resistente a atípicos, **renderizado LOD por tramos** en SVG y centrado automático al elegir cualquier raya.
   - **Reescalado en vivo y calibración**: corrige al vuelo DXF guardados en pulgadas (`$INSUNITS = 1`, factor `×25,4`) cambiando la unidad a `mm`/`m` o calibrando con **una sola cota conocida**.
 - **Visor 3D orbital sin dependencias**
-  - Conversión instantánea 2D → 3D sobre Canvas HiDPI (sin Three.js ni CDN).
-  - Vistas rápidas (**Iso**, **Planta**, **Alzado**, **Perfil**), modo **Alambre**, **Plano Z** de gálibo mínimo, **Extruir DXF** y opacidad de muros ajustable.
+  - Conversión instantánea 2D → 3D sobre Canvas HiDPI con vistas rápidas (**Iso**, **Planta**, **Alzado**, **Perfil**), modo **Alambre**, **Plano Z** de gálibo mínimo, **Extruir DXF** y opacidad de muros ajustable.
   - Controles: arrastrar (orbitar), `Shift + arrastrar` / botón derecho (desplazar), rueda (zoom).
-- **Diagnóstico de salud y códigos de error Leica**
-  - Semáforos de enlace y metadatos, test láser, test de inclinómetro 360°, prueba de repetibilidad (5 disparos), recuperación BLE e informe técnico `.TXT` listo para el SAT de Leica.
-  - Índice buscable y filtrable con los **códigos de error oficiales Leica DISTO (`156`–`340`)**.
+- **Interfaz clara + Diagnóstico y códigos de error Leica**
+  - Cabecera en 3 grupos, barra de proyecto en una fila, inspector organizado en tarjetas y acordeones, y **botones de comandos remotos BLE en español claro**.
+  - Semáforos de salud (enlace, test láser, inclinómetro 360°, repetibilidad 5 disparos), informe técnico `.TXT` e índice buscable con los **códigos oficiales Leica DISTO (`156`–`340`)**.
 
 ---
 
@@ -98,24 +155,33 @@ flowchart LR
 
 ---
 
-## Inicio rápido
+## Instalación e inicio rápido
 
-**Requisitos:** **Node.js 18+** y **Chrome** o **Edge** (Windows o Android para Web Bluetooth).
+**Requisitos:** **Node.js `>= 18.0.0`** y **Chrome** o **Edge** (Windows o Android para Web Bluetooth). No requiere `npm install`.
 
 ```bash
+git clone https://github.com/urtziDV/leica-disto-field-studio.git
+cd leica-disto-field-studio
+
 # Opción 1: lanzador rápido en Windows
 start.bat
 
-# Opción 2: desde terminal
+# Opción 2: desde terminal (Node.js o npm)
 node server.js
+# o bien:
+npm start
 ```
 
 Abre **`http://localhost:3456`** en Chrome o Edge.
-Para más detalles paso a paso, consulta el **[Manual de usuario completo (ES)](docs/MANUAL_ES.md)**.
+Para una guía paso a paso completa, consulta el **[Manual de usuario (ES)](docs/MANUAL_ES.md)**.
 
-### Tests
+---
+
+## Tests
 
 ```bash
+npm test
+# o directamente:
 node --test
 ```
 
@@ -126,12 +192,17 @@ Ejecuta las **44 pruebas unitarias** (`tests/`) cubriendo geometría, BLE/Yeti, 
 ## Estructura del proyecto
 
 ```text
-├── server.js               # Servidor HTTP local sin dependencias + puente de teclado CAD (Windows)
+├── package.json            # Metadatos del paquete (v1.1.0, ESM, 0 dependencias)
+├── CHANGELOG.md            # Historial de versiones (Keep a Changelog 1.1.0)
+├── LICENSE                 # Licencia Apache 2.0
+├── README.md               # Documentación principal (Español)
+├── README.en.md            # Documentación principal (English)
+├── server.js               # Servidor HTTP local sin dependencias + puente CAD (Windows)
 ├── start.bat               # Lanzador directo para Windows
 ├── index.html              # Interfaz principal PWA
-├── styles.css              # Tema oscuro y diseño responsive
+├── styles.css              # Tema oscuro, rejillas, acordeones y diseño responsive
 ├── app.js                  # Estado, eventos y coordinación de módulos
-├── sw.js                   # Service Worker offline (disto-field-v11)
+├── sw.js                   # Service Worker offline (disto-field-v14)
 ├── manifest.webmanifest    # Manifiesto PWA instalable
 ├── icon.svg                # Icono vectorial de la app
 ├── disto-ble.js            # Cliente Web Bluetooth + protocolo Leica Yeti
@@ -149,9 +220,27 @@ Ejecuta las **44 pruebas unitarias** (`tests/`) cubriendo geometría, BLE/Yeti, 
 ├── project-store.js        # Persistencia en localStorage + IndexedDB, demos y CSV/JSON
 ├── docs/
 │   ├── MANUAL_ES.md        # Manual de usuario en español
-│   └── MANUAL_EN.md        # User manual in English
+│   ├── MANUAL_EN.md        # User manual in English
+│   └── screenshots/        # Capturas reales de demo (1440×900)
 └── tests/                  # 44 pruebas unitarias con node:test
 ```
+
+---
+
+## Versionado y Changelog
+
+- Versión actual: **`v1.1.0`** (definida en [`package.json`](package.json)).
+- Esquema de versionado: **[Semantic Versioning 2.0.0](https://semver.org/lang/es/)**.
+- Historial detallado de cambios: consulta **[`CHANGELOG.md`](CHANGELOG.md)**.
+
+---
+
+## Contribuir
+
+1. Haz *fork* del repositorio y crea una rama (`git checkout -b feat/mi-mejora`).
+2. Mantén la arquitectura **sin dependencias externas** y el formato de commits **Conventional Commits** (`feat:`, `fix:`, `docs:`, `test:`).
+3. Ejecuta `npm test` y asegúrate de que las **44+ pruebas** pasen en verde.
+4. Abre un Pull Request describiendo claramente el cambio (y actualiza `CHANGELOG.md` bajo `[Unreleased]`).
 
 ---
 

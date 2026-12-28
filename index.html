@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b111a">
+  <title>Leica DISTO · Estudio 2D & DXF (D2G y gama completa)</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="icon.svg" alt="" class="brand-icon" width="32" height="32">
+        <div>
+          <h1>Leica DISTO · Field Studio</h1>
+          <p class="subtitle">Compatible con DISTO D2G y toda la gama Leica DISTO (BLE / HID) · Exportación DXF para AutoCAD / CADCraft</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div id="liveDistoPill" class="disto-pill" title="Última lectura recibida del Leica DISTO">
+          <span>d: <strong id="pillDist">—</strong></span>
+          <span>θ: <strong id="pillInc">—</strong></span>
+          <span>H: <strong id="pillHoriz">—</strong></span>
+          <span id="pillDirWrap" hidden>az: <strong id="pillDir">—</strong></span>
+        </div>
+        <span id="statusBadge" class="status-badge status-disconnected">
+          <span class="status-dot"></span>
+          <span id="statusText">Desconectado</span>
+        </span>
+        <button id="btnConnect" class="btn btn-primary btn-small" type="button">Conectar DISTO</button>
+        <button id="btnConnectAll" class="btn btn-secondary btn-small" type="button" title="Mostrar todos los dispositivos Bluetooth">Todos BLE</button>
+        <button id="btnHidMode" class="btn btn-secondary btn-small" type="button" aria-pressed="false" title="Capturar mediciones en modo Teclado Bluetooth (HID)">Teclado HID</button>
+        <button id="btnCadBridge" class="btn btn-secondary btn-small" type="button" aria-pressed="false" title="Enviar disparos BLE directamente a la ventana activa de AutoCAD o CADCraft">Puente CAD</button>
+        <button id="btnDisconnect" class="btn btn-danger btn-small" type="button" disabled>Desconectar</button>
+        <button id="btnSimulate" class="btn btn-ghost btn-small" type="button">Simular disparo</button>
+      </div>
+    </header>
+
+    <div id="unsupportedBanner" class="banner banner-warning" hidden>
+      <strong>Web Bluetooth no está disponible.</strong>
+      Abre esta app en <strong>Chrome</strong> o <strong>Edge</strong> (Windows o Android) usando
+      <code>http://localhost:3456</code> o HTTPS. Puedes diseñar y exportar DXF igualmente en modo simulación.
+    </div>
+
+    <div id="errorBanner" class="banner banner-error" hidden></div>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="main-tabs" aria-label="Vistas principales">
+      <button class="main-tab active" type="button" data-main-tab="studio">Plano 2D y Elementos</button>
+      <button class="main-tab" type="button" data-main-tab="ble">Monitor BLE y Diagnóstico</button>
+      <button class="main-tab" type="button" data-main-tab="help">Ayuda y Errores</button>
+
+      <div class="main-tabs-spacer"></div>
+
+      <div class="capture-pill" id="capturePill">
+        <span class="capture-label">Destino DISTO:</span>
+        <select id="captureTargetSelect" aria-label="Destino del próximo disparo DISTO">
+          <option value="wall">Auto-trazar muro</option>
+          <option value="cad-line">Raya DXF seleccionada</option>
+          <option value="readonly">Solo lectura</option>
+        </select>
+      </div>
+    </nav>
+
+    <!-- HID KEYBOARD CAPTURE BAR -->
+    <section id="hidCaptureBar" class="hid-bar" hidden aria-label="Captura por modo Teclado Bluetooth (HID)">
+      <div class="hid-badge">HID</div>
+      <form id="hidForm" class="hid-form">
+        <input id="hidInput" type="text" autocomplete="off" placeholder="Enfoca aquí y dispara tu DISTO en modo Teclado (ej. 3.452, 3452 mm, 4.200 15.0° + Enter)…">
+        <select id="hidDefaultUnit" aria-label="Unidad por defecto si el DISTO no envía unidad">
+          <option value="m">Unidad por defecto: m</option>
+          <option value="mm">Unidad por defecto: mm</option>
+          <option value="cm">Unidad por defecto: cm</option>
+        </select>
+        <button class="btn btn-primary btn-small" type="submit">Aplicar</button>
+      </form>
+      <button id="btnCloseHid" class="del-btn" type="button" title="Cerrar modo Teclado HID">✕</button>
+    </section>
+
+    <!-- WINDOWS BLE -> AUTOCAD / CADCRAFT KEYSTROKE BRIDGE BAR -->
+    <section id="cadBridgeBar" class="bridge-bar" hidden aria-label="Puente BLE a AutoCAD o CADCraft">
+      <div class="bridge-badge">CAD</div>
+      <div class="bridge-controls">
+        <span id="bridgeStatusText" class="bridge-status">Comprobando puente local…</span>
+        <select id="bridgeModeSelect" aria-label="Valor enviado al CAD">
+          <option value="horizontal">Horizontal d·cos(θ)</option>
+          <option value="direct">Directa d</option>
+          <option value="vertical">Desnivel Δh</option>
+          <option value="polar">Polar @d&lt;ang</option>
+        </select>
+        <select id="bridgeUnitSelect" aria-label="Unidades para CAD">
+          <option value="mm">mm</option>
+          <option value="m">m</option>
+        </select>
+        <select id="bridgeDecimalsSelect" aria-label="Decimales">
+          <option value="0">0 dec</option>
+          <option value="1" selected>1 dec</option>
+          <option value="2">2 dec</option>
+          <option value="3">3 dec</option>
+        </select>
+        <select id="bridgeSepSelect" aria-label="Separador decimal">
+          <option value=".">. (CAD)</option>
+          <option value=",">, (Excel)</option>
+        </select>
+        <label class="bridge-offset">Offset mm
+          <input id="bridgeOffsetInput" type="number" step="1" value="0">
+        </label>
+        <select id="bridgeSuffixSelect" aria-label="Tecla final">
+          <option value="enter">Enter</option>
+          <option value="tab">Tab</option>
+          <option value="none">Sin tecla</option>
+        </select>
+        <button id="btnBridgeTest" class="btn btn-primary btn-small" type="button">Probar en 3 s</button>
+      </div>
+      <button id="btnCloseBridge" class="del-btn" type="button" title="Cerrar Puente CAD">✕</button>
+    </section>
+
+    <!-- TAB 1: STUDIO 2D & DXF -->
+    <main id="tabStudio" class="tab-panel active">
+      <!-- Project Bar -->
+      <section class="project-bar">
+        <div class="mode-switch" role="group" aria-label="Unidades del visor">
+          <button id="btnUnitMm" class="mode-btn active" type="button">Milímetros (mm)</button>
+          <button id="btnUnitM" class="mode-btn" type="button">Metros (m)</button>
+        </div>
+
+        <input id="projectNameInput" class="project-name-input" type="text" placeholder="Nombre del proyecto…" aria-label="Nombre del proyecto">
+
+        <div class="project-actions">
+          <select id="savedProjectsSelect" aria-label="Proyectos guardados">
+            <option value="">Proyectos…</option>
+          </select>
+          <button id="btnNewProject" class="btn btn-small" type="button">Nuevo</button>
+          <button id="btnLoadDemo" class="btn btn-small" type="button">Cargar demo</button>
+          <label class="btn btn-small btn-secondary file-inline-btn" title="Cargar un plano .DXF de AutoCAD o CADCraft">
+            Cargar DXF
+            <input id="quickImportDxfInput" type="file" accept=".dxf" hidden>
+          </label>
+          <button id="btnQuickDxf" class="btn btn-small btn-emerald" type="button">Descargar DXF</button>
+        </div>
+      </section>
+
+      <!-- Workspace Grid -->
+      <div class="studio-grid">
+        <!-- Left: Interactive Canvas + KPIs -->
+        <section class="canvas-column">
+          <div class="canvas-card">
+            <div class="canvas-toolbar">
+              <div class="canvas-tools-left">
+                <div class="view-switch" role="group" aria-label="Modo de vista del plano">
+                  <button id="btnView2d" class="view-btn active" type="button">Plano 2D</button>
+                  <button id="btnView3d" class="view-btn" type="button">Visor 3D</button>
+                </div>
+                <div id="tools2d" class="canvas-tools-group">
+                  <button id="btnZoomIn" class="btn btn-small" type="button" title="Acercar">+</button>
+                  <button id="btnZoomOut" class="btn btn-small" type="button" title="Alejar">−</button>
+                  <button id="btnFitView" class="btn btn-small" type="button">Encuadrar</button>
+                  <label class="inline-check"><input id="chkGrid" type="checkbox" checked> Rejilla</label>
+                  <label class="inline-check"><input id="chkLabels" type="checkbox" checked> Etiquetas</label>
+                </div>
+                <div id="tools3d" class="canvas-tools-group canvas-tools-3d" hidden>
+                  <button class="btn btn-small" type="button" data-cam-preset="iso" title="Vista isométrica">Iso</button>
+                  <button class="btn btn-small" type="button" data-cam-preset="top" title="Vista planta">Planta</button>
+                  <button class="btn btn-small" type="button" data-cam-preset="front" title="Vista alzado frontal">Alzado</button>
+                  <button class="btn btn-small" type="button" data-cam-preset="side" title="Vista perfil lateral">Perfil</button>
+                  <button id="btn3dFit" class="btn btn-small" type="button">Encuadrar</button>
+                  <label class="inline-check"><input id="chk3dWire" type="checkbox"> Alambre</label>
+                  <label class="inline-check"><input id="chk3dClearance" type="checkbox" checked> Plano Z</label>
+                  <label class="inline-check"><input id="chk3dExtrudeDxf" type="checkbox"> Extruir DXF</label>
+                  <label class="inline-check opacity-control" title="Opacidad de muros">Muros
+                    <input id="rng3dOpacity" type="range" min="0.1" max="0.95" step="0.05" value="0.35">
+                  </label>
+                  <button id="btnQuickObj" class="btn btn-small btn-secondary" type="button" title="Descargar malla 3D Wavefront .OBJ">.OBJ</button>
+                  <button id="btnQuickDxf3d" class="btn btn-small btn-emerald" type="button" title="Descargar DXF 3D con 3DFACE">DXF 3D</button>
+                </div>
+              </div>
+              <div class="canvas-legend">
+                <span class="legend-item"><i class="dot dot-wall"></i>Perímetro</span>
+                <span class="legend-item"><i class="dot dot-obs"></i>Suelo</span>
+                <span class="legend-item"><i class="dot dot-ov"></i>Aéreo OK</span>
+                <span class="legend-item"><i class="dot dot-alert"></i>Alerta Z</span>
+                <span class="legend-item"><i class="dot dot-op"></i>Acceso</span>
+              </div>
+            </div>
+
+            <div class="canvas-wrap">
+              <svg id="surveySvg" class="survey-svg" role="img" aria-label="Plano 2D interactivo"></svg>
+              <canvas id="survey3dCanvas" class="survey-3d-canvas" role="img" aria-label="Visor 3D orbital interactivo" hidden></canvas>
+            </div>
+          </div>
+
+          <div class="studio-kpis">
+            <div class="mini-kpi">
+              <span class="mini-kpi-label">Superficie útil</span>
+              <strong id="kpiArea" class="mini-kpi-value">0.00 m²</strong>
+            </div>
+            <div class="mini-kpi">
+              <span class="mini-kpi-label">Perímetro</span>
+              <strong id="kpiPerimeter" class="mini-kpi-value">0 mm</strong>
+            </div>
+            <div class="mini-kpi">
+              <span class="mini-kpi-label">Envolvente (L × A)</span>
+              <strong id="kpiBbox" class="mini-kpi-value">0 × 0</strong>
+            </div>
+            <div class="mini-kpi" id="kpiClearanceCard">
+              <span class="mini-kpi-label">Gálibo Z_min</span>
+              <strong id="kpiZmin" class="mini-kpi-value">—</strong>
+            </div>
+            <div class="mini-kpi">
+              <span class="mini-kpi-label">Error cierre</span>
+              <strong id="kpiClosing" class="mini-kpi-value">0 mm</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Inspector -->
+        <aside class="inspector-card">
+          <div class="sub-tabs" role="tablist">
+            <button class="sub-tab active" type="button" data-sub-tab="perimeter">Perímetro</button>
+            <button class="sub-tab" type="button" data-sub-tab="cad">Plano DXF</button>
+            <button class="sub-tab" type="button" data-sub-tab="overheads">Aéreos (Z)</button>
+            <button class="sub-tab" type="button" data-sub-tab="obstacles">Suelo y Acc.</button>
+            <button class="sub-tab" type="button" data-sub-tab="export">Exportar</button>
+          </div>
+
+          <!-- SUBTAB: PLANO DXF (IMPORTAR Y ACOTAR CON DISTO) -->
+          <div id="subCad" class="sub-panel">
+            <h3>Importar plano DXF (AutoCAD / CADCraft)</h3>
+            <p class="panel-note">Carga un <code>.dxf</code>, haz clic en cualquier raya y dispara con el DISTO para actualizar su cota o redimensionar el tramo.</p>
+            <div class="form-row">
+              <label class="btn btn-small btn-primary flex-1 file-btn">
+                Seleccionar archivo .DXF
+                <input id="importDxfInput" type="file" accept=".dxf" hidden>
+              </label>
+              <select id="dxfImportUnitSelect" aria-label="Unidades del DXF entrante" class="compact-select">
+                <option value="auto">Auto</option>
+                <option value="mm">mm</option>
+                <option value="cm">cm</option>
+                <option value="m">m</option>
+              </select>
+            </div>
+            <button id="btnLoadSampleDxf" class="btn btn-small btn-ghost full-w" type="button">Cargar croquis DXF de ejemplo</button>
+
+            <hr class="divider">
+
+            <div class="form-row two">
+              <label class="field-label">Al medir
+                <select id="cadUpdateMode">
+                  <option value="annotate">Solo acotar / verificar</option>
+                  <option value="resize">Redimensionar raya</option>
+                </select>
+              </label>
+              <label class="field-label">Ancla (si redim.)
+                <select id="cadAnchorSelect">
+                  <option value="p1">Fijar P1 (verde)</option>
+                  <option value="p2">Fijar P2 (naranja)</option>
+                </select>
+              </label>
+            </div>
+            <label class="field-label">Tolerancia alerta (<span class="unit-label">mm</span>)
+              <input id="cadToleranceInput" type="number" step="any" min="0" value="20">
+            </label>
+
+            <hr class="divider">
+
+            <div id="cadSelectedBox" class="cad-selected-box">
+              <div class="list-empty">Haz clic en una raya del plano DXF para seleccionarla.</div>
+            </div>
+
+            <div class="form-row">
+              <label class="field-label flex-1">Medida manual (<span class="unit-label">mm</span>)
+                <input id="cadManualMeasureInput" type="number" step="any" min="0" placeholder="Valor DISTO…">
+              </label>
+              <button id="btnCadApplyManual" class="btn btn-small btn-primary" type="button">Aplicar</button>
+              <button id="btnCadClearMeasure" class="btn btn-small" type="button" title="Borrar cota de la raya seleccionada">Borrar</button>
+            </div>
+
+            <hr class="divider">
+
+            <div class="panel-header">
+              <span id="cadProgressText" class="list-row-sub">Sin DXF cargado</span>
+              <select id="cadFilterSelect" class="compact-select" aria-label="Filtrar rayas DXF">
+                <option value="all">Todas</option>
+                <option value="pending">Pendientes</option>
+                <option value="measured">Medidas</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button id="btnCadResetGeom" class="btn btn-small" type="button">Restaurar geom.</button>
+              <button id="btnCadExportCsv" class="btn btn-small btn-secondary" type="button">CSV cotas</button>
+              <button id="btnCadRemove" class="btn btn-small btn-danger" type="button">Quitar DXF</button>
+            </div>
+            <div id="cadLineList" class="item-list compact-top"></div>
+          </div>
+
+          <!-- SUBTAB: PERÍMETRO -->
+          <div id="subPerimeter" class="sub-panel active">
+            <div class="dir-pad-wrap">
+              <div class="dir-pad" aria-label="Dirección del tramo">
+                <button class="dir-btn dir-up" type="button" data-angle="90">↑ 90°</button>
+                <button class="dir-btn dir-left" type="button" data-angle="180">← 180°</button>
+                <button class="dir-btn dir-right active" type="button" data-angle="0">→ 0°</button>
+                <button class="dir-btn dir-down" type="button" data-angle="270">↓ 270°</button>
+              </div>
+              <div class="dir-meta">
+                <label class="field-label">Ángulo (°)
+                  <input id="segAngleInput" type="number" step="0.1" value="0">
+                </label>
+                <label class="inline-check"><input id="chkUseHoriz" type="checkbox" checked> Usar d·cos(θ)</label>
+                <label class="inline-check"><input id="chkAutoAddWall" type="checkbox" checked> Auto-añadir disparo</label>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label class="field-label flex-1">Longitud (<span class="unit-label">mm</span>)
+                <input id="segLengthInput" type="number" step="any" min="0" placeholder="Ej: 4500">
+              </label>
+              <button class="btn btn-arm btn-small" type="button" data-arm="segLength">← DISTO</button>
+            </div>
+            <div class="form-row">
+              <label class="field-label flex-1">Etiqueta (opcional)
+                <input id="segLabelInput" type="text" placeholder="Muro sur, pared este…">
+              </label>
+            </div>
+
+            <div class="btn-row">
+              <button id="btnAddSegment" class="btn btn-primary btn-small" type="button">Añadir tramo</button>
+              <button id="btnUndoSegment" class="btn btn-small" type="button">Deshacer</button>
+              <button id="btnClosePolygon" class="btn btn-small btn-secondary" type="button">Cerrar polígono</button>
+            </div>
+
+            <hr class="divider">
+
+            <h3>Triangulación por diagonal</h3>
+            <p class="panel-note">Corrige muros descuadrados midiendo la diagonal entre los extremos de dos tramos consecutivos.</p>
+            <div class="form-row">
+              <label class="field-label flex-1">Vértice interior
+                <select id="diagVertexSelect"></select>
+              </label>
+              <label class="field-label flex-1">Diagonal (<span class="unit-label">mm</span>)
+                <input id="diagLengthInput" type="number" step="any" min="0" placeholder="Ej: 5000">
+              </label>
+              <button class="btn btn-arm btn-small" type="button" data-arm="diagLength">← DISTO</button>
+            </div>
+            <div class="btn-row">
+              <button id="btnApplyDiag" class="btn btn-small btn-secondary" type="button">Aplicar diagonal</button>
+              <span id="diagResultMsg" class="inline-feedback"></span>
+            </div>
+
+            <hr class="divider">
+
+            <h3>Tramos (<span id="segCount">0</span>)</h3>
+            <div id="segmentList" class="item-list"></div>
+          </div>
+
+          <!-- SUBTAB: ELEMENTOS AÉREOS (Z) -->
+          <div id="subOverheads" class="sub-panel">
+            <div class="form-row two">
+              <label class="field-label">Gálibo mín. (<span class="unit-label">mm</span>)
+                <input id="minClearanceInput" type="number" step="any" min="0">
+              </label>
+              <label class="field-label">Techo/cubierta (<span class="unit-label">mm</span>)
+                <input id="ceilingHeightInput" type="number" step="any" min="0">
+              </label>
+            </div>
+
+            <hr class="divider">
+
+            <h3>Nuevo elemento aéreo / gálibo Z</h3>
+            <div class="form-row two">
+              <label class="field-label">Tipo
+                <select id="ovTypeSelect">
+                  <option>Viga / Cercha</option>
+                  <option>Puente grúa</option>
+                  <option>Bandeja cables</option>
+                  <option>Tubería PCI</option>
+                  <option>Conducto clima</option>
+                  <option>Luminaria</option>
+                  <option>Otro</option>
+                </select>
+              </label>
+              <label class="field-label">Etiqueta
+                <input id="ovLabelInput" type="text" placeholder="Ej: Tubería PCI zona A">
+              </label>
+            </div>
+
+            <div class="form-row two">
+              <label class="field-label">Largo X (<span class="unit-label">mm</span>)
+                <input id="ovWidthInput" type="number" step="any" min="0" value="3000">
+              </label>
+              <label class="field-label">Ancho Y (<span class="unit-label">mm</span>)
+                <input id="ovDepthInput" type="number" step="any" min="0" value="400">
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label class="field-label flex-1">X base (<span class="unit-label">mm</span>)
+                <input id="ovXInput" type="number" step="any" value="0">
+              </label>
+              <button class="btn btn-arm btn-small" type="button" data-arm="ovX">←</button>
+              <label class="field-label flex-1">Y base (<span class="unit-label">mm</span>)
+                <input id="ovYInput" type="number" step="any" value="0">
+              </label>
+              <button class="btn btn-arm btn-small" type="button" data-arm="ovY">←</button>
+            </div>
+
+            <div class="calc-box">
+              <div class="calc-mode-toggle">
+                <label class="inline-check"><input type="radio" name="ovMode" value="vertical" checked> Vertical directa</label>
+                <label class="inline-check"><input type="radio" name="ovMode" value="inclined"> Inclinada (Pointfinder)</label>
+              </div>
+              <div class="form-row two">
+                <label class="field-label">h_ref (<span class="unit-label">mm</span>)
+                  <input id="ovRefHeightInput" type="number" step="any" value="0" placeholder="Altura trípode/mano">
+                </label>
+                <label class="field-label">Azimut disparo (°)
+                  <input id="ovAzimuthInput" type="number" step="1" value="0">
+                </label>
+              </div>
+              <div class="form-row">
+                <label class="field-label flex-1">Dist. láser (<span class="unit-label">mm</span>)
+                  <input id="ovDistInput" type="number" step="any" min="0" placeholder="Disparo DISTO">
+                </label>
+                <label class="field-label flex-1">Inclinación (°)
+                  <input id="ovIncDegInput" type="number" step="0.1" value="90">
+                </label>
+                <button class="btn btn-arm btn-small" type="button" data-arm="ovMeasure">← DISTO</button>
+              </div>
+              <div id="ovPreviewBox" class="calc-preview">Z_libre estimada: —</div>
+            </div>
+
+            <button id="btnAddOverhead" class="btn btn-primary btn-small full-w" type="button">Añadir elemento aéreo</button>
+
+            <hr class="divider">
+
+            <h3>Elementos aéreos (<span id="ovCount">0</span>)</h3>
+            <div id="overheadList" class="item-list"></div>
+          </div>
+
+          <!-- SUBTAB: SUELO Y ACCESOS -->
+          <div id="subObstacles" class="sub-panel">
+            <h3>Obstáculo en suelo</h3>
+            <div class="form-row two">
+              <label class="field-label">Tipo
+                <select id="obsTypeSelect">
+                  <option>Pilar</option>
+                  <option>Cuadro eléctrico</option>
+                  <option>Transportador</option>
+                  <option>Zona paso</option>
+                  <option>Otro</option>
+                </select>
+              </label>
+              <label class="field-label">Forma
+                <select id="obsShapeSelect">
+                  <option value="rect">Rectangular</option>
+                  <option value="circle">Circular (Ø)</option>
+                </select>
+              </label>
+            </div>
+            <label class="field-label">Etiqueta
+              <input id="obsLabelInput" type="text" placeholder="Ej: Pilar H3">
+            </label>
+            <div class="form-row">
+              <label class="field-label flex-1">X (<span class="unit-label">mm</span>)
+                <input id="obsXInput" type="number" step="any" value="1000">
+              </label>
+              <button class="btn btn-arm btn-small" type="button" data-arm="obsX">←</button>
+              <label class="field-label flex-1">Y (<span class="unit-label">mm</span>)
+                <input id="obsYInput" type="number" step="any" value="1000">
+              </label>
+              <button class="btn btn-arm btn-small" type="button" data-arm="obsY">←</button>
+            </div>
+            <div class="form-row two">
+              <label class="field-label">Ancho / Ø (<span class="unit-label">mm</span>)
+                <input id="obsWidthInput" type="number" step="any" min="0" value="400">
+              </label>
+              <label class="field-label">Fondo (<span class="unit-label">mm</span>)
+                <input id="obsDepthInput" type="number" step="any" min="0" value="400">
+              </label>
+            </div>
+            <button id="btnAddObstacle" class="btn btn-primary btn-small full-w" type="button">Añadir obstáculo</button>
+            <div id="obstacleList" class="item-list compact-top"></div>
+
+            <hr class="divider">
+
+            <h3>Acceso / Carpintería en muro</h3>
+            <div class="form-row two">
+              <label class="field-label">Muro
+                <select id="opSegSelect"></select>
+              </label>
+              <label class="field-label">Tipo
+                <select id="opTypeSelect">
+                  <option>Puerta muelle</option>
+                  <option>Acceso carretilla</option>
+                  <option>Entrada/Salida línea</option>
+                  <option>Puerta</option>
+                  <option>Ventana</option>
+                </select>
+              </label>
+            </div>
+            <label class="field-label">Etiqueta
+              <input id="opLabelInput" type="text" placeholder="Ej: Entrada palets">
+            </label>
+            <div class="form-row">
+              <label class="field-label flex-1">Desde inicio (<span class="unit-label">mm</span>)
+                <input id="opOffsetInput" type="number" step="any" min="0" value="1000">
+              </label>
+              <button class="btn btn-arm btn-small" type="button" data-arm="opOffset">←</button>
+              <label class="field-label flex-1">Ancho (<span class="unit-label">mm</span>)
+                <input id="opWidthInput" type="number" step="any" min="0" value="1200">
+              </label>
+              <button class="btn btn-arm btn-small" type="button" data-arm="opWidth">←</button>
+            </div>
+            <button id="btnAddOpening" class="btn btn-secondary btn-small full-w" type="button">Añadir acceso</button>
+            <div id="openingList" class="item-list compact-top"></div>
+          </div>
+
+          <!-- SUBTAB: EXPORTAR -->
+          <div id="subExport" class="sub-panel">
+            <h3>Exportar a AutoCAD / CADCraft (DXF R12)</h3>
+            <div class="form-row two">
+              <label class="field-label">Unidades del DXF
+                <select id="dxfUnitSelect">
+                  <option value="mm">Milímetros (mm)</option>
+                  <option value="m">Metros (m)</option>
+                </select>
+              </label>
+            </div>
+            <label class="inline-check compact-bottom">
+              <input id="chkDxfElevateZ" type="checkbox" checked> Elevar elementos aéreos a cota Z real
+            </label>
+            <button id="btnExportDxf" class="btn btn-emerald btn-small full-w" type="button">Descargar plano .DXF</button>
+            <p class="panel-note compact-top">Capas incluidas: <code>01_PERIMETRO</code>, <code>02_OBSTACULOS_SUELO</code>, <code>03_ELEMENTOS_AEREOS</code>, <code>03_AEREOS_ALERTA</code>, <code>04_ACCESOS_CARPINTERIAS</code>, <code>05_COTAS_TEXTOS</code>, <code>06_COTAS_DISTO</code>, <code>06_COTAS_ALERTA</code>.</p>
+
+            <hr class="divider">
+
+            <h3>Otros formatos</h3>
+            <div class="btn-col">
+              <button id="btnExportObj" class="btn btn-small btn-primary" type="button">Descargar malla 3D (.OBJ)</button>
+              <button id="btnExportDxf3d" class="btn btn-small btn-emerald" type="button">Descargar DXF 3D (3DFACE)</button>
+              <button id="btnExportScr" class="btn btn-small btn-secondary" type="button">Descargar script .SCR (AutoCAD)</button>
+              <button id="btnExportSvg" class="btn btn-small btn-secondary" type="button">Descargar lámina .SVG imprimible</button>
+              <button id="btnExportCsv" class="btn btn-small btn-secondary" type="button">Descargar ficha .CSV (Excel)</button>
+            </div>
+
+            <hr class="divider">
+
+            <h3>Proyecto y copias de seguridad</h3>
+            <div class="btn-col">
+              <button id="btnSaveProject" class="btn btn-small btn-primary" type="button">Guardar en este dispositivo</button>
+              <button id="btnExportJson" class="btn btn-small" type="button">Exportar proyecto .JSON</button>
+              <label class="btn btn-small file-btn">
+                Importar proyecto .JSON
+                <input id="importJsonInput" type="file" accept=".json,application/json" hidden>
+              </label>
+              <button id="btnDeleteProject" class="btn btn-small btn-danger" type="button">Eliminar proyecto actual</button>
+            </div>
+
+            <hr class="divider">
+
+            <label class="field-label">Notas de campo
+              <textarea id="projectNotesInput" rows="3" placeholder="Observaciones sobre suelo, accesos, obstáculos aéreos…"></textarea>
+            </label>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- TAB 2: BLE MONITOR & DIAGNOSTICS -->
+    <section id="tabBle" class="tab-panel">
+      <div class="toolbar">
+        <span id="modelBadge" class="model-badge" hidden></span>
+        <span id="deviceMeta" class="device-meta" hidden></span>
+      </div>
+
+      <section class="kpi-grid" aria-label="Lecturas BLE en vivo">
+        <article class="kpi-card kpi-accent-cyan">
+          <div class="kpi-label">Distancia directa</div>
+          <div id="kpiDistance" class="kpi-value">— <span class="kpi-unit">m</span></div>
+          <div id="kpiDistanceSub" class="kpi-sub">Esperando lectura (0101)</div>
+        </article>
+
+        <article class="kpi-card kpi-accent-amber">
+          <div class="kpi-label">Inclinación</div>
+          <div id="kpiInclination" class="kpi-value">— <span class="kpi-unit">°</span></div>
+          <div id="kpiInclinationSub" class="kpi-sub">Esperando lectura (0103)</div>
+        </article>
+
+        <article class="kpi-card kpi-accent-emerald">
+          <div class="kpi-label">Distancia horizontal</div>
+          <div id="kpiHorizontal" class="kpi-value">— <span class="kpi-unit">m</span></div>
+          <div class="kpi-sub">Calculada: d · cos(θ)</div>
+        </article>
+
+        <article class="kpi-card kpi-accent-violet">
+          <div class="kpi-label">Desnivel Δh</div>
+          <div id="kpiVertical" class="kpi-value">— <span class="kpi-unit">m</span></div>
+          <div class="kpi-sub">Calculado: d · sin(θ)</div>
+        </article>
+      </section>
+
+      <section class="panel diag-panel" aria-label="Diagnóstico y Salud del DISTO">
+        <div class="panel-header">
+          <h2>Diagnóstico y Salud del DISTO</h2>
+          <div class="panel-actions">
+            <button id="btnReconnectGatt" class="btn btn-small btn-secondary" type="button" disabled>Reconectar GATT</button>
+            <button id="btnCopyDiagReport" class="btn btn-small" type="button">Copiar informe</button>
+            <button id="btnDownloadDiagReport" class="btn btn-small btn-primary" type="button">Descargar informe .TXT</button>
+          </div>
+        </div>
+
+        <div class="diag-grid">
+          <article id="diagLinkCard" class="diag-card sem-idle">
+            <div class="diag-card-head">
+              <h3>Enlace y Metadatos</h3>
+              <span id="diagLinkStatus" class="sem-badge sem-idle">PENDIENTE</span>
+            </div>
+            <div id="diagLinkDetail" class="diag-detail">Sin dispositivo conectado.</div>
+          </article>
+
+          <article id="diagLaserCard" class="diag-card sem-idle">
+            <div class="diag-card-head">
+              <h3>Test Láser</h3>
+              <span id="diagLaserStatus" class="sem-badge sem-idle">PENDIENTE</span>
+            </div>
+            <div id="diagLaserDetail" class="diag-detail">Listo para comprobar emisor y receptor láser.</div>
+            <div class="diag-card-actions">
+              <button id="btnRunLaserTest" class="btn btn-small btn-secondary" type="button">Ejecutar test láser</button>
+            </div>
+          </article>
+
+          <article id="diagIncCard" class="diag-card sem-idle">
+            <div class="diag-card-head">
+              <h3>Inclinómetro 360°</h3>
+              <span id="diagIncStatus" class="sem-badge sem-idle">PENDIENTE</span>
+            </div>
+            <div id="diagIncDetail" class="diag-detail">Pulsa «Iniciar test» y mueve/inclina el DISTO.</div>
+            <div class="diag-card-actions">
+              <button id="btnToggleIncTest" class="btn btn-small btn-secondary" type="button">Iniciar test</button>
+            </div>
+          </article>
+
+          <article id="diagRepCard" class="diag-card sem-idle">
+            <div class="diag-card-head">
+              <h3>Repetibilidad (5 disparos)</h3>
+              <span id="diagRepStatus" class="sem-badge sem-idle">PENDIENTE</span>
+            </div>
+            <div id="diagRepDetail" class="diag-detail">Esperando mediciones (0/5 · mín. 2)…</div>
+            <div class="diag-card-actions">
+              <button id="btnToggleRepTest" class="btn btn-small btn-secondary" type="button">Iniciar 5 disparos</button>
+              <button id="btnResetRepTest" class="btn btn-small" type="button">Reiniciar</button>
+            </div>
+          </article>
+        </div>
+
+        <div class="diag-errors-wrap">
+          <div class="panel-header compact-top">
+            <h3>Historial de fallos Leica detectados <span id="diagErrorCount" class="count-pill">0</span></h3>
+            <button id="btnClearDiagErrors" class="btn btn-small" type="button" disabled>Limpiar</button>
+          </div>
+          <div id="diagErrorList" class="diag-error-list">
+            <div class="list-empty">Ningún código de error Leica detectado en esta sesión.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Historial BLE bruto <span id="historyCount" class="count-pill">0</span></h2>
+          <div class="panel-actions">
+            <button id="btnCopyCsv" class="btn btn-small" type="button" disabled>Copiar CSV</button>
+            <button id="btnDownloadCsv" class="btn btn-small" type="button" disabled>Descargar CSV</button>
+            <button id="btnClearHistory" class="btn btn-small" type="button" disabled>Limpiar</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Hora</th>
+                <th class="num">Distancia (m)</th>
+                <th class="num">Inclinación (°)</th>
+                <th class="num">Pendiente (%)</th>
+                <th class="num">Horizontal (m)</th>
+                <th class="num">Δh (m)</th>
+                <th>Origen</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr class="empty-row">
+                <td colspan="8">Sin mediciones todavía. Conecta tu DISTO o pulsa «Simular disparo».</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="two-col">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Características GATT descubiertas</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Nombre</th>
+                  <th>Propiedades</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody id="gattBody">
+                <tr class="empty-row">
+                  <td colspan="4">Conecta un dispositivo para inspeccionar el servicio 3ab10100.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Comandos remotos y recuperación BLE</h2>
+          </div>
+          <p class="panel-note">Envía comandos UTF-8 terminados en <code>\r\n</code> sobre <code>3ab10109</code> o <code>3ab10120</code> (Serial BLE). <span id="cmdChannelInfo"></span></p>
+          <div class="cmd-buttons">
+            <button class="btn btn-small cmd-btn" type="button" data-cmd="getSoftwareVersion app" disabled><code>getSoftwareVersion app</code></button>
+            <button class="btn btn-small cmd-btn" type="button" data-cmd="raiseEvent 300" disabled><code>raiseEvent 300</code></button>
+            <button class="btn btn-small cmd-btn" type="button" data-cmd="raiseEvent 10" disabled><code>raiseEvent 10</code></button>
+            <button class="btn btn-small cmd-btn" type="button" data-cmd="raiseEvent 11" disabled><code>raiseEvent 11</code></button>
+            <button class="btn btn-small cmd-btn" type="button" data-cmd="raiseEvent 12" disabled><code>raiseEvent 12</code></button>
+            <button class="btn btn-small cmd-btn" type="button" data-cmd="g" disabled><code>g</code> Medir</button>
+            <button class="btn btn-small cmd-btn" type="button" data-cmd="o" disabled><code>o</code> Láser ON</button>
+            <button class="btn btn-small cmd-btn" type="button" data-cmd="p" disabled><code>p</code> Láser OFF</button>
+            <button class="btn btn-small cmd-btn" type="button" data-cmd="c" disabled><code>c</code> Limpiar</button>
+            <button id="btnReadBasic" class="btn btn-small btn-secondary" type="button" disabled>Leer 010d</button>
+            <button id="btnReadImu" class="btn btn-small btn-secondary" type="button" disabled>Leer IMU 0110</button>
+          </div>
+          <form id="cmdForm" class="cmd-form">
+            <input id="cmdInput" type="text" placeholder="Ej: getSoftwareVersion app, raiseEvent 300, raiseEvent 10…" autocomplete="off" disabled>
+            <button id="cmdSend" class="btn btn-small btn-primary" type="submit" disabled>Enviar</button>
+          </form>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Log crudo BLE <span id="logCount" class="count-pill">0</span></h2>
+          <div class="panel-actions">
+            <button id="btnCopyLog" class="btn btn-small" type="button" disabled>Copiar log</button>
+            <button id="btnClearLog" class="btn btn-small" type="button" disabled>Limpiar log</button>
+          </div>
+        </div>
+        <div id="logList" class="log-box" role="log" aria-live="polite">
+          <div class="log-empty">Aquí aparecerán las notificaciones, tramas hexadecimales y errores GATT.</div>
+        </div>
+      </section>
+
+      <section class="panel guide-panel">
+        <h2>Guía rápida · Leica DISTO (D2G y toda la gama en Windows y Android)</h2>
+        <ol>
+          <li>Abre <code>http://localhost:3456</code> en <strong>Chrome</strong> o <strong>Edge</strong> (en Android puedes instalarla como PWA desde el menú del navegador).</li>
+          <li><strong>Modo App / BLE (recomendado):</strong> quita el DISTO de la lista de Bluetooth de Windows si estaba emparejado, deja el icono Bluetooth en <strong>negro</strong> y pulsa <strong>Conectar DISTO</strong> (o <strong>Todos BLE</strong>).</li>
+          <li><strong>Modo Teclado HID (universal):</strong> si ya lo tienes emparejado como teclado en Windows/Android, pulsa <strong>Teclado HID</strong> arriba, deja el cursor en el recuadro y dispara directamente.</li>
+          <li>En el <strong>DISTO D2G</strong> (láser verde, inclinómetro 360°, NFC): despliega la pieza final abatible si mides desde una esquina o ranura.</li>
+          <li>En <strong>Plano 2D</strong>, usa los botones <strong>← DISTO</strong> para enviar cada disparo directamente al campo deseado o deja activo <strong>Auto-trazar muro</strong>.</li>
+        </ol>
+      </section>
+    </section>
+
+    <!-- TAB 3: HELP & LEICA ERROR CODES -->
+    <section id="tabHelp" class="tab-panel">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Guía rápida de botones · Leica DISTO (D2G / X / D / S)</h2>
+        </div>
+        <div class="help-grid">
+          <article class="help-card">
+            <h3><code>ON / DIST</code> (botón rojo grande)</h3>
+            <p><strong>1.ª pulsación:</strong> enciende el equipo / activa el punto láser (verde en D2G, rojo en otros modelos).<br><strong>2.ª pulsación:</strong> dispara la medición y emite pitido.</p>
+          </article>
+          <article class="help-card">
+            <h3>Desbloquear teclado</h3>
+            <p>Si aparece un candado en pantalla, pulsa <strong><code>ON / DIST</code> + <code>=</code></strong> a la vez durante 2 segundos para desbloquear.</p>
+          </article>
+          <article class="help-card">
+            <h3><code>CLEAR / OFF</code></h3>
+            <p><strong>Pulsación corta:</strong> borra el último valor o sale del menú.<br><strong>Pulsación larga (2 s):</strong> apaga el DISTO.</p>
+          </article>
+          <article class="help-card">
+            <h3>Icono Bluetooth y modo HID</h3>
+            <p><strong>Negro:</strong> libre para conectar por Web Bluetooth.<br><strong>Azul:</strong> ya conectado a Windows/app (quítalo en Windows para BLE, o usa nuestro botón <strong>Teclado HID</strong>).</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Compatibilidad gama Leica DISTO</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="err-table">
+            <thead>
+              <tr>
+                <th>Modelo</th>
+                <th>Alcance / Prec.</th>
+                <th>Inclinación 360°</th>
+                <th>Azimut / P2P</th>
+                <th>Modos</th>
+                <th>Notas</th>
+              </tr>
+            </thead>
+            <tbody id="modelCompatBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Índice de códigos de error Leica DISTO <span id="errCount" class="count-pill">0</span></h2>
+          <a id="leicaErrorSourceLink" class="btn btn-small btn-secondary" href="https://shop.leica-geosystems.com/es/es-ES/measurement-tools/disto/blog/disto-error-code-index" target="_blank" rel="noopener noreferrer">Fuente oficial Leica ↗</a>
+        </div>
+
+        <div class="err-toolbar">
+          <input id="errSearchInput" type="search" placeholder="Buscar código (ej. 255, 256, 260) o síntoma (señal, bluetooth, temperatura)…" aria-label="Buscar código de error Leica">
+          <select id="errCategorySelect" aria-label="Filtrar por categoría">
+            <option value="all">Todas las categorías</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table class="err-table">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Categoría</th>
+                <th>Problema / Causa</th>
+                <th>Solución</th>
+              </tr>
+            </thead>
+            <tbody id="errTableBody"></tbody>
+          </table>
+        </div>
+
+        <p class="panel-note compact-top">Si tras aplicar la solución un código de error sigue apareciendo de forma continua, reinicia el equipo o restablece ajustes; si persiste, contacta con el servicio técnico autorizado de Leica Geosystems.</p>
+      </section>
+    </section>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

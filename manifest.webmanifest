@@ -1,0 +1,18 @@
+{
+  "name": "Leica DISTO Field · DXF",
+  "short_name": "DISTO DXF",
+  "description": "Levantamiento 2D y gálibos Z con Leica DISTO X4-1 y exportación DXF para AutoCAD y CADCraft.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b111a",
+  "theme_color": "#0b111a",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

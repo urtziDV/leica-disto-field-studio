@@ -6,6 +6,14 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-28
+
+### Added
+- **Ejecutable autónomo de Windows (`.exe`) sin instalar Node.js** (`scripts/sea-server.cjs`, `scripts/build-exe.mjs`, `npm run build:exe`):
+  - Empaquetado nativo con **Node.js 25 SEA** (`--build-sea`) incluyendo los 19 recursos web/PWA embebidos en memoria.
+  - Apertura automática del navegador en `http://localhost:3456` (salta automáticamente a puertos `3457`–`3465` si está ocupado), puente CAD de Windows integrado y generación de `SHA256SUMS.txt`.
+- **Pipeline automatizado de GitHub Releases** (`.github/workflows/release.yml`): al publicar cualquier tag `v*`, ejecuta los tests, compila el `.exe`, realiza un *smoke test* HTTP y publica la Release oficial con el binario y `SHA256SUMS.txt`.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added
@@ -58,6 +66,7 @@ El formato está basado en [Keep a Changelog 1.1.0](https://keepachangelog.com/e
   - Suite inicial de **43 pruebas unitarias** con `node:test` (`tests/`).
   - Licencia **Apache 2.0** (`LICENSE`).
 
-[Unreleased]: https://github.com/urtziDV/leica-disto-field-studio/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/urtziDV/leica-disto-field-studio/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/urtziDV/leica-disto-field-studio/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/urtziDV/leica-disto-field-studio/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/urtziDV/leica-disto-field-studio/releases/tag/v1.0.0

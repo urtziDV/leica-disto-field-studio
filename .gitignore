@@ -13,5 +13,6 @@ Desktop.ini
 
 # Dependencies & editors
 node_modules/
+dist/
 .vscode/
 .idea/

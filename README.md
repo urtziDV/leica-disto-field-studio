@@ -14,7 +14,7 @@
   </p>
 
   <p>
-    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Versi%C3%B3n-v1.1.0-0ea5e9.svg" alt="Version v1.1.0"></a>
+    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Versi%C3%B3n-v1.2.0-0ea5e9.svg" alt="Version v1.2.0"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/Licencia-Apache%202.0-blue.svg" alt="Apache 2.0"></a>
     <img src="https://img.shields.io/badge/JavaScript-ES2022%20%C2%B7%20ESM-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript ES2022 ESM">
     <img src="https://img.shields.io/badge/HTML5%20%7C%20CSS3-Nativo-E34F26?logo=html5&logoColor=white" alt="HTML5 & CSS3">
@@ -157,7 +157,13 @@ flowchart LR
 
 ## Instalación e inicio rápido
 
-**Requisitos:** **Node.js `>= 18.0.0`** y **Chrome** o **Edge** (Windows o Android para Web Bluetooth). No requiere `npm install`.
+### Opción rápida en Windows (sin instalar Node.js)
+
+Descarga el ejecutable autónomo **`Leica-DISTO-Field-Studio-v1.2.0-win-x64.exe`** desde **[GitHub Releases](https://github.com/urtziDV/leica-disto-field-studio/releases/latest)**, haz doble clic y se abrirá automáticamente **`http://localhost:3456`** en tu navegador (Chrome o Edge recomendados para Web Bluetooth).
+
+### Desde el código fuente
+
+**Requisitos:** **Node.js `>= 18.0.0`** (`25+` para compilar el `.exe`) y **Chrome** o **Edge** (Windows o Android para Web Bluetooth). No requiere `npm install`.
 
 ```bash
 git clone https://github.com/urtziDV/leica-disto-field-studio.git
@@ -170,6 +176,9 @@ start.bat
 node server.js
 # o bien:
 npm start
+
+# Opcional (Node.js 25+): compilar ejecutable autónomo Windows en dist/
+npm run build:exe
 ```
 
 Abre **`http://localhost:3456`** en Chrome o Edge.
@@ -192,11 +201,16 @@ Ejecuta las **44 pruebas unitarias** (`tests/`) cubriendo geometría, BLE/Yeti, 
 ## Estructura del proyecto
 
 ```text
-├── package.json            # Metadatos del paquete (v1.1.0, ESM, 0 dependencias)
+├── package.json            # Metadatos del paquete (v1.2.0, ESM, 0 dependencias)
 ├── CHANGELOG.md            # Historial de versiones (Keep a Changelog 1.1.0)
 ├── LICENSE                 # Licencia Apache 2.0
 ├── README.md               # Documentación principal (Español)
 ├── README.en.md            # Documentación principal (English)
+├── .github/workflows/
+│   └── release.yml         # CI/CD: test, build .exe (Node SEA) y GitHub Release
+├── scripts/
+│   ├── sea-server.cjs      # Servidor embebido autónomo para el ejecutable
+│   └── build-exe.mjs       # Generador del .exe + SHA256SUMS.txt
 ├── server.js               # Servidor HTTP local sin dependencias + puente CAD (Windows)
 ├── start.bat               # Lanzador directo para Windows
 ├── index.html              # Interfaz principal PWA
@@ -229,7 +243,7 @@ Ejecuta las **44 pruebas unitarias** (`tests/`) cubriendo geometría, BLE/Yeti, 
 
 ## Versionado y Changelog
 
-- Versión actual: **`v1.1.0`** (definida en [`package.json`](package.json)).
+- Versión actual: **`v1.2.0`** (definida en [`package.json`](package.json)).
 - Esquema de versionado: **[Semantic Versioning 2.0.0](https://semver.org/lang/es/)**.
 - Historial detallado de cambios: consulta **[`CHANGELOG.md`](CHANGELOG.md)**.
 

@@ -14,7 +14,7 @@
   </p>
 
   <p>
-    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.0-0ea5e9.svg" alt="Version v1.1.0"></a>
+    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.2.0-0ea5e9.svg" alt="Version v1.2.0"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="Apache 2.0"></a>
     <img src="https://img.shields.io/badge/JavaScript-ES2022%20%C2%B7%20ESM-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript ES2022 ESM">
     <img src="https://img.shields.io/badge/HTML5%20%7C%20CSS3-Native-E34F26?logo=html5&logoColor=white" alt="HTML5 & CSS3">
@@ -157,7 +157,13 @@ flowchart LR
 
 ## Installation & Quick Start
 
-**Requirements:** **Node.js `>= 18.0.0`** and **Chrome** or **Edge** (Windows or Android for Web Bluetooth). No `npm install` needed.
+### Quick Windows Download (no Node.js required)
+
+Download the standalone **`Leica-DISTO-Field-Studio-v1.2.0-win-x64.exe`** from **[GitHub Releases](https://github.com/urtziDV/leica-disto-field-studio/releases/latest)**, double-click to run, and your browser will open at **`http://localhost:3456`** (Chrome or Edge recommended for Web Bluetooth).
+
+### Run from Source
+
+**Requirements:** **Node.js `>= 18.0.0`** (`25+` to build the `.exe`) and **Chrome** or **Edge** (Windows or Android for Web Bluetooth). No `npm install` needed.
 
 ```bash
 git clone https://github.com/urtziDV/leica-disto-field-studio.git
@@ -170,6 +176,9 @@ start.bat
 node server.js
 # or:
 npm start
+
+# Optional (Node.js 25+): build standalone Windows executable into dist/
+npm run build:exe
 ```
 
 Open **`http://localhost:3456`** in Chrome or Edge.
@@ -192,11 +201,16 @@ Runs **44 unit tests** (`tests/`) covering geometry, BLE/Yeti, models, diagnosti
 ## Project Structure
 
 ```text
-├── package.json            # Package metadata (v1.1.0, ESM, 0 dependencies)
+├── package.json            # Package metadata (v1.2.0, ESM, 0 dependencies)
 ├── CHANGELOG.md            # Version history (Keep a Changelog 1.1.0)
 ├── LICENSE                 # Apache License 2.0
 ├── README.md               # Main documentation (Spanish)
 ├── README.en.md            # Main documentation (English)
+├── .github/workflows/
+│   └── release.yml         # CI/CD: test, build .exe (Node SEA) & GitHub Release
+├── scripts/
+│   ├── sea-server.cjs      # Self-contained embedded server for the executable
+│   └── build-exe.mjs       # .exe builder + SHA256SUMS.txt generator
 ├── server.js               # Zero-dependency local HTTP server + Windows CAD bridge
 ├── start.bat               # Windows double-click launcher
 ├── index.html              # Main PWA interface
@@ -229,7 +243,7 @@ Runs **44 unit tests** (`tests/`) covering geometry, BLE/Yeti, models, diagnosti
 
 ## Versioning & Changelog
 
-- Current version: **`v1.1.0`** (defined in [`package.json`](package.json)).
+- Current version: **`v1.2.0`** (defined in [`package.json`](package.json)).
 - Versioning scheme: **[Semantic Versioning 2.0.0](https://semver.org/)**.
 - Full release history: see **[`CHANGELOG.md`](CHANGELOG.md)**.
 

@@ -457,8 +457,8 @@ export function buildScene3D(
       edges.push({
         x1: ln.x1, y1: ln.y1, z1: 0,
         x2: ln.x2, y2: ln.y2, z2: 0,
-        color: ln.isMeasured ? '#34d399' : '#64748b',
-        width: ln.isMeasured ? 1.8 : 0.9,
+        color: ln.isMeasured ? '#34d399' : '#94a3b8',
+        width: ln.isMeasured ? 1.8 : 1.1,
         isDxf: true,
         isMeasured: ln.isMeasured,
       });

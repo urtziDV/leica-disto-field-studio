@@ -281,7 +281,10 @@ export class SurveyView3D {
 
   _drawFloorGrid(ctx, bounds, basis, cx, cy, focal) {
     const span = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, 8);
-    const step = span > 60 ? 5 : span > 25 ? 2 : 1;
+    const raw = span / 16;
+    const pow = 10 ** Math.floor(Math.log10(raw));
+    const norm = raw / pow;
+    const step = norm <= 1 ? pow : norm <= 2 ? 2 * pow : norm <= 5 ? 5 * pow : 10 * pow;
     const pad = step * 3;
     const minX = Math.floor((bounds.minX - pad) / step) * step;
     const maxX = Math.ceil((bounds.maxX + pad) / step) * step;
@@ -289,13 +292,35 @@ export class SurveyView3D {
     const maxY = Math.ceil((bounds.maxY + pad) / step) * step;
 
     ctx.lineWidth = 0.8;
-    for (let x = minX; x <= maxX; x += step) {
-      ctx.strokeStyle = Math.abs(x) < 1e-6 ? 'rgba(56, 189, 248, 0.35)' : 'rgba(148, 163, 184, 0.13)';
-      this._drawLine3D(ctx, { x, y: minY, z: 0 }, { x, y: maxY, z: 0 }, basis, cx, cy, focal);
+    const regularLines = [];
+    const axisLines = [];
+    let countX = 0;
+    for (let x = minX; x <= maxX + step * 0.1 && countX < 60; x += step, countX += 1) {
+      const target = Math.abs(x) < 1e-6 ? axisLines : regularLines;
+      target.push([{ x, y: minY, z: 0 }, { x, y: maxY, z: 0 }, 'rgba(56, 189, 248, 0.35)']);
     }
-    for (let y = minY; y <= maxY; y += step) {
-      ctx.strokeStyle = Math.abs(y) < 1e-6 ? 'rgba(248, 113, 113, 0.35)' : 'rgba(148, 163, 184, 0.13)';
-      this._drawLine3D(ctx, { x: minX, y, z: 0 }, { x: maxX, y, z: 0 }, basis, cx, cy, focal);
+    let countY = 0;
+    for (let y = minY; y <= maxY + step * 0.1 && countY < 60; y += step, countY += 1) {
+      const target = Math.abs(y) < 1e-6 ? axisLines : regularLines;
+      target.push([{ x: minX, y, z: 0 }, { x: maxX, y, z: 0 }, 'rgba(248, 113, 113, 0.35)']);
+    }
+
+    if (regularLines.length > 0) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.13)';
+      ctx.beginPath();
+      for (let i = 0; i < regularLines.length; i += 1) {
+        const a = this._projectPoint(regularLines[i][0], basis, cx, cy, focal);
+        const b = this._projectPoint(regularLines[i][1], basis, cx, cy, focal);
+        if (!a || !b) continue;
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < axisLines.length; i += 1) {
+      ctx.strokeStyle = axisLines[i][2];
+      this._drawLine3D(ctx, axisLines[i][0], axisLines[i][1], basis, cx, cy, focal);
     }
   }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'disto-field-v9';
+const CACHE_NAME = 'disto-field-v14';
 const CORE_ASSETS = [
   '/',
   '/index.html',

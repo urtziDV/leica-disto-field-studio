@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseDxf,
+  rescaleCadPlan,
   applyMeasurementToCadLine,
   resetCadPlanGeometry,
   summarizeCadPlan,
@@ -178,4 +179,52 @@ test('saveProject handles QuotaExceededError without throwing or mutating in-mem
     if (prev === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = prev;
   }
+});
+
+test('rescaleCadPlan fixes $INSUNITS=1 (inches x25.4) DXF to mm and supports factor calibration', () => {
+  const inchDxf = [
+    '0', 'SECTION',
+    '2', 'HEADER',
+    '9', '$INSUNITS',
+    '70', '1',
+    '0', 'ENDSEC',
+    '0', 'SECTION',
+    '2', 'ENTITIES',
+    '0', 'LINE',
+    '8', '0',
+    '10', '0', '20', '0',
+    '11', '650', '21', '0',
+    '0', 'CIRCLE',
+    '8', '0',
+    '10', '325', '20', '325',
+    '40', '500',
+    '0', 'ARC',
+    '8', '0',
+    '10', '0', '20', '0',
+    '40', '400',
+    '50', '0',
+    '51', '90',
+    '0', 'ENDSEC',
+    '0', 'EOF',
+  ].join('\r\n');
+
+  const plan = parseDxf(inchDxf);
+  assert.equal(plan.detectedUnit, 'in');
+  assert.equal(plan.sourceUnit, 'in');
+  assert.equal(plan.insunitsCode, 1);
+  assert.ok(Math.abs(plan.lines[0].nominalLengthM - 16.51) < 1e-6);
+
+  const inMm = rescaleCadPlan(plan, { targetUnit: 'mm' });
+  assert.equal(inMm.sourceUnit, 'mm');
+  assert.equal(inMm.unit, 'mm');
+  assert.ok(Math.abs(inMm.lines[0].nominalLengthM - 0.65) < 1e-6);
+  assert.ok(Math.abs(inMm.circles[0].radiusM - 0.5) < 1e-6);
+  assert.ok(Math.abs(inMm.arcs[0].radiusM - 0.4) < 1e-6);
+  assert.ok(Math.abs(inMm.boundingBox.widthM - 1.225) < 1e-6);
+
+  const withShot = applyMeasurementToCadLine(plan, plan.lines[0].id, 0.652, { resizeGeometry: false }).cadPlan;
+  const calibrated = rescaleCadPlan(withShot, { factor: 0.65 / 16.51 });
+  assert.equal(calibrated.sourceUnit, 'custom');
+  assert.ok(Math.abs(calibrated.lines[0].nominalLengthM - 0.65) < 1e-6);
+  assert.ok(Math.abs(calibrated.lines[0].measuredLengthM - 0.652) < 1e-6);
 });

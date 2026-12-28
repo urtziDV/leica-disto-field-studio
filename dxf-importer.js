@@ -1,4 +1,4 @@
-const UNIT_TO_METERS = {
+export const UNIT_TO_METERS = {
   m: 1,
   cm: 0.01,
   mm: 0.001,
@@ -50,6 +50,7 @@ function resolveScale(unitOverride, insunitsCode, rawBounds) {
   return {
     unit: effectiveUnit === 'in' || effectiveUnit === 'ft' ? 'm' : effectiveUnit,
     detectedUnit,
+    sourceUnit: effectiveUnit,
     scale: UNIT_TO_METERS[effectiveUnit] || 1,
   };
 }
@@ -300,7 +301,7 @@ export function parseDxf(dxfText, { unitOverride = 'auto' } = {}) {
     includeRaw(a.cx + a.radius, a.cy + a.radius);
   }
 
-  const { unit, detectedUnit, scale } = resolveScale(unitOverride, insunitsCode, rawBounds);
+  const { unit, detectedUnit, sourceUnit, scale } = resolveScale(unitOverride, insunitsCode, rawBounds);
   const layerSet = new Set();
 
   const lines = [];
@@ -381,11 +382,99 @@ export function parseDxf(dxfText, { unitOverride = 'auto' } = {}) {
   return {
     unit,
     detectedUnit,
+    sourceUnit,
+    sourceScale: scale,
+    insunitsCode,
     lines,
     circles,
     arcs,
     texts,
     layers: Array.from(layerSet),
+    boundingBox,
+  };
+}
+
+export function rescaleCadPlan(cadPlan, { targetUnit = null, factor = null } = {}) {
+  if (!cadPlan || !Array.isArray(cadPlan.lines)) {
+    throw new Error('No hay un plano DXF cargado.');
+  }
+  const currentScale =
+    Number(cadPlan.sourceScale) > 0
+      ? Number(cadPlan.sourceScale)
+      : UNIT_TO_METERS[cadPlan.sourceUnit || cadPlan.detectedUnit || cadPlan.unit] || 1;
+
+  let ratio = 1;
+  let nextSourceScale = currentScale;
+  let nextSourceUnit = cadPlan.sourceUnit || cadPlan.detectedUnit || cadPlan.unit || 'm';
+  let nextUnit = cadPlan.unit || 'mm';
+
+  const explicitFactor = Number(factor);
+  if (factor !== null && factor !== undefined && Number.isFinite(explicitFactor) && explicitFactor > 0) {
+    ratio = explicitFactor;
+    nextSourceScale = currentScale * ratio;
+    nextSourceUnit = 'custom';
+  } else if (targetUnit && UNIT_TO_METERS[targetUnit]) {
+    nextSourceScale = UNIT_TO_METERS[targetUnit];
+    ratio = nextSourceScale / currentScale;
+    nextSourceUnit = targetUnit;
+    nextUnit = targetUnit === 'in' || targetUnit === 'ft' ? 'm' : targetUnit;
+  } else {
+    throw new Error('Indica una unidad válida o un factor de escala positivo.');
+  }
+
+  const lines = cadPlan.lines.map((l) => ({
+    ...l,
+    x1: l.x1 * ratio,
+    y1: l.y1 * ratio,
+    x2: l.x2 * ratio,
+    y2: l.y2 * ratio,
+    origX1: l.origX1 * ratio,
+    origY1: l.origY1 * ratio,
+    origX2: l.origX2 * ratio,
+    origY2: l.origY2 * ratio,
+    nominalLengthM: l.nominalLengthM * ratio,
+  }));
+
+  const circles = (cadPlan.circles || []).map((c) => ({
+    ...c,
+    cx: c.cx * ratio,
+    cy: c.cy * ratio,
+    radiusM: c.radiusM * ratio,
+  }));
+
+  const arcs = (cadPlan.arcs || []).map((a) => ({
+    ...a,
+    cx: a.cx * ratio,
+    cy: a.cy * ratio,
+    radiusM: a.radiusM * ratio,
+  }));
+
+  const texts = (cadPlan.texts || []).map((t) => ({
+    ...t,
+    x: t.x * ratio,
+    y: t.y * ratio,
+    heightM: t.heightM * ratio,
+  }));
+
+  const prevBox = cadPlan.boundingBox || { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+  const boundingBox = {
+    minX: prevBox.minX * ratio,
+    maxX: prevBox.maxX * ratio,
+    minY: prevBox.minY * ratio,
+    maxY: prevBox.maxY * ratio,
+    widthM: (prevBox.maxX - prevBox.minX) * ratio,
+    heightM: (prevBox.maxY - prevBox.minY) * ratio,
+  };
+
+  return {
+    ...cadPlan,
+    unit: nextUnit,
+    sourceUnit: nextSourceUnit,
+    sourceScale: nextSourceScale,
+    lines,
+    circles,
+    arcs,
+    texts,
     boundingBox,
   };
 }

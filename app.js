@@ -27,6 +27,7 @@ import {
 import { generateDxf } from './dxf-exporter.js';
 import {
   parseDxf,
+  rescaleCadPlan,
   applyMeasurementToCadLine,
   resetCadPlanGeometry,
   summarizeCadPlan,
@@ -162,6 +163,7 @@ const els = {
   // CAD DXF import & live dimensioning
   importDxfInput: document.getElementById('importDxfInput'),
   dxfImportUnitSelect: document.getElementById('dxfImportUnitSelect'),
+  cadScaleInfo: document.getElementById('cadScaleInfo'),
   btnLoadSampleDxf: document.getElementById('btnLoadSampleDxf'),
   cadUpdateMode: document.getElementById('cadUpdateMode'),
   cadAnchorSelect: document.getElementById('cadAnchorSelect'),
@@ -169,6 +171,7 @@ const els = {
   cadSelectedBox: document.getElementById('cadSelectedBox'),
   cadManualMeasureInput: document.getElementById('cadManualMeasureInput'),
   btnCadApplyManual: document.getElementById('btnCadApplyManual'),
+  btnCadCalibrateScale: document.getElementById('btnCadCalibrateScale'),
   btnCadClearMeasure: document.getElementById('btnCadClearMeasure'),
   cadProgressText: document.getElementById('cadProgressText'),
   cadFilterSelect: document.getElementById('cadFilterSelect'),
@@ -391,8 +394,12 @@ function setViewMode(mode) {
   els.btnView3d.classList.toggle('active', is3d);
   els.tools2d.hidden = is3d;
   els.tools3d.hidden = !is3d;
-  els.surveySvg.hidden = is3d;
+  els.surveySvg.toggleAttribute('hidden', is3d);
+  els.surveySvg.classList.toggle('is-hidden', is3d);
+  els.surveySvg.style.display = is3d ? 'none' : '';
   els.survey3dCanvas.hidden = !is3d;
+  els.survey3dCanvas.classList.toggle('is-hidden', !is3d);
+  els.survey3dCanvas.style.display = is3d ? 'block' : 'none';
   if (is3d) {
     if (state.view3dDirty || !state.view3dHasFitted) {
       const shouldFit = !state.view3dHasFitted;
@@ -2463,12 +2470,30 @@ function renderCadPanel() {
     els.cadProgressText.textContent = 'Sin DXF cargado';
     els.cadSelectedBox.innerHTML = '<div class="list-empty">Carga un .DXF y haz clic en cualquier raya para acotarla.</div>';
     els.cadLineList.innerHTML = '<div class="list-empty">No hay rayas DXF cargadas.</div>';
+    els.cadScaleInfo.hidden = true;
+    els.cadScaleInfo.classList.remove('warn');
     els.btnCadResetGeom.disabled = true;
     els.btnCadExportCsv.disabled = true;
     els.btnCadRemove.disabled = true;
     els.btnCadApplyManual.disabled = true;
+    els.btnCadCalibrateScale.disabled = true;
     els.btnCadClearMeasure.disabled = true;
     return;
+  }
+
+  const srcUnit = cad.sourceUnit || cad.detectedUnit || cad.unit || 'm';
+  const insInfo = Number(cad.insunitsCode) > 0 ? `$INSUNITS=${cad.insunitsCode}` : 'sin $INSUNITS';
+  els.cadScaleInfo.hidden = false;
+  if (srcUnit === 'in' || srcUnit === 'ft') {
+    const unitName = srcUnit === 'in' ? 'pulgadas (×25,4)' : 'pies (×304,8)';
+    els.cadScaleInfo.classList.add('warn');
+    els.cadScaleInfo.textContent = `Escala DXF detectada: ${unitName} (${insInfo}). Si se dibujó en mm o m, elige «mm» o «m» arriba o usa «Calibrar escala».`;
+  } else if (srcUnit === 'custom') {
+    els.cadScaleInfo.classList.remove('warn');
+    els.cadScaleInfo.textContent = `Escala DXF calibrada manualmente (${insInfo} · ${(Number(cad.sourceScale || 1) * 1000).toFixed(4)} mm/ud).`;
+  } else {
+    els.cadScaleInfo.classList.remove('warn');
+    els.cadScaleInfo.textContent = `Escala DXF activa: ${srcUnit} (${insInfo}). Si no cuadra, cambia la unidad arriba o usa «Calibrar escala».`;
   }
 
   els.btnCadResetGeom.disabled = false;
@@ -2486,9 +2511,11 @@ function renderCadPanel() {
   if (!selLine) {
     els.cadSelectedBox.innerHTML = '<div class="list-empty">Haz clic en una raya del plano DXF para seleccionarla.</div>';
     els.btnCadApplyManual.disabled = true;
+    els.btnCadCalibrateScale.disabled = true;
     els.btnCadClearMeasure.disabled = true;
   } else {
     els.btnCadApplyManual.disabled = false;
+    els.btnCadCalibrateScale.disabled = false;
     els.btnCadClearMeasure.disabled = selLine.measuredLengthM === null;
     const hasMeas = selLine.measuredLengthM !== null && Number.isFinite(Number(selLine.measuredLengthM));
     const deltaM = hasMeas ? selLine.measuredLengthM - selLine.nominalLengthM : 0;
@@ -2610,6 +2637,9 @@ function loadDxfTextIntoProject(dxfText, name = 'Plano DXF importado', { clearSu
       state.project.name = name;
     }
     state.project.cadImport = parsed;
+    if (parsed.sourceUnit && ['mm', 'cm', 'm', 'in', 'ft'].includes(parsed.sourceUnit)) {
+      els.dxfImportUnitSelect.value = parsed.sourceUnit;
+    }
     if (parsed.unit === 'mm' || parsed.unit === 'm') {
       state.project.unit = parsed.unit;
       els.hidDefaultUnit.value = parsed.unit;
@@ -2665,6 +2695,29 @@ els.cadToleranceInput.addEventListener('change', () => {
 
 els.cadFilterSelect.addEventListener('change', renderCadPanel);
 
+els.dxfImportUnitSelect.addEventListener('change', () => {
+  const targetUnit = els.dxfImportUnitSelect.value;
+  if (!state.project.cadImport || !targetUnit || targetUnit === 'auto') return;
+  try {
+    state.project.cadImport = rescaleCadPlan(state.project.cadImport, { targetUnit });
+    if (targetUnit === 'mm' || targetUnit === 'm') {
+      state.project.unit = targetUnit;
+      els.hidDefaultUnit.value = targetUnit;
+    }
+    showError('');
+    persistCurrentProject();
+    renderProjectUi({ fit: true });
+    appendLog({
+      level: 'info',
+      source: 'DXF',
+      hex: '',
+      message: `Plano DXF reescalado en vivo a unidad: ${targetUnit}.`,
+    });
+  } catch (err) {
+    showError(`No se pudo reescalar el DXF: ${err.message}`);
+  }
+});
+
 els.btnCadApplyManual.addEventListener('click', () => {
   if (state.selected?.kind !== 'cad-line') return;
   const valM = fromDisplay(els.cadManualMeasureInput.value);
@@ -2674,6 +2727,33 @@ els.btnCadApplyManual.addEventListener('click', () => {
   }
   applyCadMeasurement(state.selected.id, valM, null, 'Manual');
   els.cadManualMeasureInput.value = '';
+});
+
+els.btnCadCalibrateScale.addEventListener('click', () => {
+  if (!state.project.cadImport || state.selected?.kind !== 'cad-line') return;
+  const selLine = state.project.cadImport.lines.find((l) => l.id === state.selected.id);
+  if (!selLine || !Number.isFinite(selLine.nominalLengthM) || selLine.nominalLengthM <= 0) return;
+  const targetM = fromDisplay(els.cadManualMeasureInput.value);
+  if (!Number.isFinite(targetM) || targetM <= 0) {
+    showError('Introduce primero la medida real de la raya seleccionada para calibrar la escala.');
+    return;
+  }
+  try {
+    const factor = targetM / selLine.nominalLengthM;
+    state.project.cadImport = rescaleCadPlan(state.project.cadImport, { factor });
+    els.cadManualMeasureInput.value = '';
+    showError('');
+    persistCurrentProject();
+    renderProjectUi({ fit: true });
+    appendLog({
+      level: 'info',
+      source: 'DXF',
+      hex: '',
+      message: `Escala DXF calibrada (×${factor.toFixed(6)}) tomando ${selLine.id} = ${fmtDim(targetM)}.`,
+    });
+  } catch (err) {
+    showError(`No se pudo calibrar la escala: ${err.message}`);
+  }
 });
 
 els.btnCadClearMeasure.addEventListener('click', () => {

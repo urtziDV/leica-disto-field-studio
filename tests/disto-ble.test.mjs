@@ -10,6 +10,8 @@ import {
   parseBasicMeasurement,
   parseQuaternionTilt,
   parseYetiResponse,
+  DISTO_CHARS,
+  DistoBleClient,
 } from '../disto-ble.js';
 
 function makeFloat32View(values) {
@@ -138,4 +140,46 @@ test('parseYetiResponse classifies unknownCmd, version and ack replies', () => {
   assert.equal(ver2.version, '1.4.2');
   assert.equal(parseYetiResponse('raiseEvent: !').kind, 'ack');
   assert.equal(parseYetiResponse('hello').kind, 'text');
+});
+
+test('parseBasicMeasurement ignores all-zero 20-byte packets but preserves real 0.00 deg tilt', () => {
+  const zeroView = new DataView(new ArrayBuffer(20));
+  const zeroParsed = parseBasicMeasurement(zeroView);
+  assert.equal(zeroParsed.distance, null);
+  assert.equal(zeroParsed.inclination, null);
+  assert.equal(zeroParsed.direction, null);
+
+  const flatShot = new DataView(new ArrayBuffer(20));
+  flatShot.setFloat32(0, 3.25, true); // real distance with 0.00 deg inclination
+  flatShot.setFloat32(4, 0, true);
+  const flatParsed = parseBasicMeasurement(flatShot);
+  assert.ok(flatParsed.distance);
+  assert.ok(Math.abs(flatParsed.distance.meters - 3.25) < 1e-5);
+  assert.ok(flatParsed.inclination);
+  assert.equal(flatParsed.inclination.degrees, 0);
+});
+
+test('DistoBleClient tags readCharacteristic(basicMeasurement) with fromRead=true vs notifications false', async () => {
+  const events = [];
+  const client = new DistoBleClient({
+    onReading: (ev) => events.push(ev),
+  });
+  const view = new DataView(new ArrayBuffer(20));
+  view.setFloat32(0, 2.692, true);
+  view.setUint16(12, 0, true);
+  view.setUint16(18, 7, true);
+
+  client.charMap.set(DISTO_CHARS.basicMeasurement, {
+    properties: { read: true },
+    readValue: async () => view,
+  });
+
+  await client.readCharacteristic('basicMeasurement');
+  client._handleCharacteristicValue(DISTO_CHARS.basicMeasurement, view);
+
+  assert.equal(events.length, 2);
+  assert.equal(events[0].type, 'basicMeasurement');
+  assert.equal(events[0].fromRead, true);
+  assert.equal(events[1].type, 'basicMeasurement');
+  assert.equal(events[1].fromRead, false);
 });

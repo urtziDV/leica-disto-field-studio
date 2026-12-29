@@ -246,6 +246,29 @@ export function parseBasicMeasurement(dataView) {
     });
   }
 
+  let allZero = dataView.byteLength > 0;
+  for (let i = 0; i < dataView.byteLength; i += 1) {
+    if (dataView.getUint8(i) !== 0) {
+      allZero = false;
+      break;
+    }
+  }
+  if (allZero) {
+    return {
+      byteLength: dataView.byteLength,
+      hex: bytesToHex(dataView),
+      float32Slots,
+      distance: null,
+      inclination: null,
+      direction: null,
+      distanceUnitCode: null,
+      inclinationUnitCode: null,
+      directionUnitCode: null,
+      sequence: null,
+      flags: null,
+    };
+  }
+
   const rawDist = parseFloat32LE(dataView, 0);
   const distance =
     rawDist !== null && rawDist > 0 && rawDist < 500
@@ -725,7 +748,7 @@ export class DistoBleClient {
     }
   }
 
-  _handleCharacteristicValue(uuid, dataView) {
+  _handleCharacteristicValue(uuid, dataView, { fromRead = false } = {}) {
     const rawHex = bytesToHex(dataView);
     const key = UUID_TO_KEY[uuid];
     const source = shortUuid(uuid);
@@ -823,7 +846,10 @@ export class DistoBleClient {
       if (parsed.distance) parts.push(`d=${parsed.distance.meters.toFixed(4)}m`);
       if (parsed.inclination) parts.push(`θ=${parsed.inclination.degrees.toFixed(2)}°`);
       if (parsed.direction) parts.push(`az=${parsed.direction.degrees.toFixed(2)}°`);
+      if (parsed.distanceUnitCode !== null) parts.push(`uD=${parsed.distanceUnitCode}`);
+      if (parsed.flags !== null) parts.push(`flags=${parsed.flags}`);
       if (parsed.sequence !== null) parts.push(`seq=${parsed.sequence}`);
+      if (fromRead) parts.push('[READ]');
       const summary = parts.length > 0 ? parts.join(' ') : `${parsed.byteLength} B`;
       this.onLog({
         level: 'data',
@@ -831,7 +857,7 @@ export class DistoBleClient {
         hex: rawHex,
         message: `Medición básica (010d): ${summary}`,
       });
-      this.onReading({ type: 'basicMeasurement', uuid, rawHex, data: parsed });
+      this.onReading({ type: 'basicMeasurement', uuid, rawHex, fromRead, data: parsed });
       return;
     }
 
@@ -951,7 +977,7 @@ export class DistoBleClient {
       return null;
     }
     const val = await ch.readValue();
-    this._handleCharacteristicValue(uuid, val);
+    this._handleCharacteristicValue(uuid, val, { fromRead: true });
     return val;
   }
 

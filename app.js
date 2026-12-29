@@ -292,6 +292,7 @@ const els = {
   diagIncStatus: document.getElementById('diagIncStatus'),
   diagIncDetail: document.getElementById('diagIncDetail'),
   btnToggleIncTest: document.getElementById('btnToggleIncTest'),
+  btnCaptureIncAngle: document.getElementById('btnCaptureIncAngle'),
   diagRepCard: document.getElementById('diagRepCard'),
   diagRepStatus: document.getElementById('diagRepStatus'),
   diagRepDetail: document.getElementById('diagRepDetail'),
@@ -336,6 +337,7 @@ const state = {
   latestDistance: null,
   latestInclination: null,
   latestDirection: null,
+  lastBasicMeasurement: { hex: null, sequence: null },
   lastDispatchedShot: null,
   hidEnabled: false,
   cadBridgeEnabled: false,
@@ -354,11 +356,16 @@ const state = {
     samples: [],
     pollTimer: null,
     pollInFlight: false,
+    imuZeroCount: 0,
+    passiveHint: false,
   },
   repTest: {
     active: false,
     targetCount: 5,
     samples: [],
+    autoTimer: null,
+    autoStep: 0,
+    autoRunning: false,
   },
   pending: null,
   pendingTimer: null,
@@ -1015,10 +1022,25 @@ function stopIncPolling() {
   state.incTest.pollInFlight = false;
 }
 
+function stopRepAutoFire() {
+  if (state.repTest.autoTimer) {
+    clearTimeout(state.repTest.autoTimer);
+    state.repTest.autoTimer = null;
+  }
+  state.repTest.autoRunning = false;
+  state.repTest.autoStep = 0;
+}
+
 function setStatus({ state: statusState, message }) {
   state.connected = statusState === 'connected';
-  if (!state.connected && state.incTest.active) {
-    stopIncPolling();
+  if (!state.connected) {
+    state.lastBasicMeasurement = { hex: null, sequence: null };
+    if (state.incTest.active) {
+      stopIncPolling();
+    }
+    if (state.repTest.autoRunning) {
+      stopRepAutoFire();
+    }
   }
   els.statusBadge.className = `status-badge status-${statusState}`;
   els.statusText.textContent = message;
@@ -1124,7 +1146,7 @@ function isDuplicateShot(meters) {
   const now = Date.now();
   if (
     state.lastDispatchedShot &&
-    now - state.lastDispatchedShot.timestamp < 400 &&
+    now - state.lastDispatchedShot.timestamp < 180 &&
     Math.abs(state.lastDispatchedShot.meters - meters) < 0.0005
   ) {
     return true;
@@ -1171,9 +1193,12 @@ function flushPendingEntry() {
     source,
   });
   renderHistory();
+  const inDiagnosticTest = state.repTest.active || state.incTest.active || state.laserTest.active;
   if (distance) {
     feedDiagnosticsDistance(distance);
-    handleIncomingMeasurement(distance, inclination, source);
+    if (!inDiagnosticTest) {
+      handleIncomingMeasurement(distance, inclination, source);
+    }
   }
   if (inclination) {
     feedDiagnosticsInclination(inclination);
@@ -1267,7 +1292,7 @@ const client = new DistoBleClient({
     renderDiagnostics();
   },
   onCharacteristics: renderCharacteristics,
-  onReading: ({ type, data }) => {
+  onReading: ({ type, data, rawHex, fromRead = false }) => {
     const label = state.deviceInfo.detectedModel?.id && state.deviceInfo.detectedModel.id !== 'GENERIC'
       ? `BLE ${state.deviceInfo.detectedModel.id}`
       : 'BLE DISTO';
@@ -1282,7 +1307,15 @@ const client = new DistoBleClient({
     } else if (type === 'direction') {
       state.latestDirection = data;
       renderBleKpis();
+    } else if (type === 'horizontalIncline' || type === 'verticalIncline') {
+      if (data && Number.isFinite(data.degrees)) {
+        state.latestInclination = data;
+        renderBleKpis();
+        feedDiagnosticsInclination(data);
+      }
     } else if (type === 'imuTilt') {
+      state.incTest.imuZeroCount = 0;
+      state.incTest.passiveHint = false;
       const inclination = {
         radians: data.tiltRad,
         degrees: data.tiltDeg,
@@ -1293,6 +1326,18 @@ const client = new DistoBleClient({
       renderBleKpis();
       feedDiagnosticsInclination(inclination);
     } else if (type === 'basicMeasurement') {
+      if (fromRead && rawHex && state.lastBasicMeasurement.hex === rawHex) {
+        appendLog({
+          level: 'info',
+          source: '0x010d',
+          hex: '',
+          message: `0x010d sin cambio (valor anterior en caché, seq=${data.sequence ?? '—'}).`,
+        });
+        return;
+      }
+      if (rawHex && (data.distance || data.inclination || data.sequence !== null)) {
+        state.lastBasicMeasurement = { hex: rawHex, sequence: data.sequence };
+      }
       if (data.distance) state.latestDistance = data.distance;
       if (data.inclination) state.latestInclination = data.inclination;
       if (data.direction) state.latestDirection = data.direction;
@@ -2033,8 +2078,12 @@ function feedDiagnosticsDistance(distance) {
     state.repTest.samples.push(distance.meters);
     if (state.repTest.samples.length >= state.repTest.targetCount) {
       state.repTest.active = false;
+      stopRepAutoFire();
       els.btnToggleRepTest.textContent = 'Iniciar 5 disparos';
       els.btnToggleRepTest.classList.remove('is-active');
+      if (state.connected && state.deviceInfo.hasCommandChar && state.deviceInfo.protocol !== 'yeti') {
+        client.sendCommand('p').catch(() => {});
+      }
     }
     renderDiagnostics();
   }
@@ -2183,15 +2232,31 @@ function renderDiagnostics() {
 
   // 3. Inclinometer
   applySemaphore(els.diagIncCard, els.diagIncStatus, inclinometerResult.status);
-  els.diagIncDetail.textContent = state.incTest.active
-    ? `[ACTIVO] ${inclinometerResult.summary}`
-    : inclinometerResult.summary;
+  if (state.incTest.active && state.incTest.passiveHint) {
+    els.diagIncDetail.textContent =
+      inclinometerResult.count > 0
+        ? `[ACTIVO] ${inclinometerResult.summary} · Sin IMU continuo en reposo: inclina el DISTO (>2°) y pulsa ON/DIST o «Capturar ángulo».`
+        : '[ACTIVO] Sin IMU continuo en reposo: inclina el DISTO (>2°) y pulsa ON/DIST o «Capturar ángulo».';
+  } else {
+    els.diagIncDetail.textContent = state.incTest.active
+      ? `[ACTIVO] ${inclinometerResult.summary}`
+      : inclinometerResult.summary;
+  }
+  if (els.btnCaptureIncAngle) {
+    els.btnCaptureIncAngle.hidden = !state.incTest.active;
+  }
 
   // 4. Repeatability
   applySemaphore(els.diagRepCard, els.diagRepStatus, repeatabilityResult.status);
+  const readingsSuffix =
+    state.repTest.samples.length > 0
+      ? ` · Lecturas: ${state.repTest.samples.map((m) => m.toFixed(3)).join(', ')} m`
+      : '';
   els.diagRepDetail.textContent = state.repTest.active
-    ? `[ACTIVO ${state.repTest.samples.length}/${state.repTest.targetCount}] ${repeatabilityResult.summary}`
-    : repeatabilityResult.summary;
+    ? `[ACTIVO ${state.repTest.samples.length}/${state.repTest.targetCount}${
+        state.repTest.autoRunning ? ' · disparo auto' : ' · pulsa ON/DIST'
+      }] ${repeatabilityResult.summary}${readingsSuffix}`
+    : `${repeatabilityResult.summary}${readingsSuffix}`;
 
   // Error history list
   els.diagErrorCount.textContent = String(state.errorHistory.length);
@@ -2267,14 +2332,47 @@ els.btnDownloadDiagReport.addEventListener('click', () => {
 
 els.btnRunLaserTest.addEventListener('click', runLaserTest);
 
+function isAllZeroView(dataView) {
+  if (!dataView || typeof dataView.byteLength !== 'number' || dataView.byteLength === 0) {
+    return true;
+  }
+  for (let i = 0; i < dataView.byteLength; i += 1) {
+    if (dataView.getUint8(i) !== 0) return false;
+  }
+  return true;
+}
+
 async function pollImuOnce() {
-  if (!state.connected || state.incTest.pollInFlight) return;
+  if (!state.connected || !state.incTest.active || state.incTest.pollInFlight) return;
   state.incTest.pollInFlight = true;
   try {
-    const val = await client.readCharacteristic('imuQuaternion');
-    if (val === null) {
-      await client.readCharacteristic('basicMeasurement');
+    const incVal = await client.readCharacteristic('inclination');
+    if (incVal !== null) {
+      state.incTest.imuZeroCount = 0;
+      state.incTest.passiveHint = false;
+      return;
     }
+    const imuVal = await client.readCharacteristic('imuQuaternion');
+    if (imuVal !== null) {
+      if (isAllZeroView(imuVal)) {
+        state.incTest.imuZeroCount += 1;
+        if (state.incTest.imuZeroCount >= 2) {
+          stopIncPolling();
+          state.incTest.passiveHint = true;
+          try {
+            await client.readCharacteristic('basicMeasurement');
+          } catch {
+            // Ignorar si no está disponible.
+          }
+          renderDiagnostics();
+        }
+      } else {
+        state.incTest.imuZeroCount = 0;
+        state.incTest.passiveHint = false;
+      }
+      return;
+    }
+    await client.readCharacteristic('basicMeasurement');
   } catch {
     // Evitar spam si el dispositivo no admite lectura directa en este instante.
   } finally {
@@ -2282,10 +2380,74 @@ async function pollImuOnce() {
   }
 }
 
+async function triggerSingleRemoteShot() {
+  const isYeti = state.deviceInfo.protocol === 'yeti';
+  if (isYeti) {
+    await client.sendCommand('raiseEvent 300');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await client.sendCommand('raiseEvent 10');
+    setTimeout(async () => {
+      if (state.connected && (state.incTest.active || state.repTest.active)) {
+        try {
+          await client.readCharacteristic('basicMeasurement');
+        } catch {
+          // Ignorar fallo de lectura auxiliar.
+        }
+      }
+    }, 1400);
+    return;
+  }
+  await client.sendCommand('o');
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  await client.sendCommand('g');
+}
+
+function runRepAutoSequence() {
+  stopRepAutoFire();
+  if (!state.repTest.active || !state.connected || !state.deviceInfo.hasCommandChar) return;
+  state.repTest.autoRunning = true;
+  state.repTest.autoStep = 0;
+  renderDiagnostics();
+
+  const fireNext = async () => {
+    if (!state.repTest.active || !state.connected || state.repTest.samples.length >= state.repTest.targetCount) {
+      stopRepAutoFire();
+      renderDiagnostics();
+      return;
+    }
+    if (state.repTest.autoStep >= state.repTest.targetCount) {
+      stopRepAutoFire();
+      renderDiagnostics();
+      return;
+    }
+    state.repTest.autoStep += 1;
+    try {
+      await triggerSingleRemoteShot();
+    } catch (err) {
+      appendLog({ level: 'warn', source: 'DIAG', hex: '', message: `Disparo automático repetibilidad: ${err.message}` });
+      stopRepAutoFire();
+      renderDiagnostics();
+      return;
+    }
+    if (state.repTest.active && state.repTest.samples.length < state.repTest.targetCount && state.repTest.autoStep < state.repTest.targetCount) {
+      state.repTest.autoTimer = setTimeout(fireNext, 2200);
+    } else {
+      state.repTest.autoTimer = setTimeout(() => {
+        stopRepAutoFire();
+        renderDiagnostics();
+      }, 2200);
+    }
+  };
+
+  fireNext();
+}
+
 els.btnToggleIncTest.addEventListener('click', () => {
   state.incTest.active = !state.incTest.active;
   if (state.incTest.active) {
     state.incTest.samples = [];
+    state.incTest.imuZeroCount = 0;
+    state.incTest.passiveHint = false;
     if (state.latestInclination && Number.isFinite(state.latestInclination.degrees)) {
       state.incTest.samples.push(state.latestInclination.degrees);
     }
@@ -2298,10 +2460,30 @@ els.btnToggleIncTest.addEventListener('click', () => {
     }
   } else {
     stopIncPolling();
+    state.incTest.imuZeroCount = 0;
+    state.incTest.passiveHint = false;
     els.btnToggleIncTest.textContent = 'Iniciar test';
     els.btnToggleIncTest.classList.remove('is-active');
   }
   renderDiagnostics();
+});
+
+els.btnCaptureIncAngle.addEventListener('click', async () => {
+  if (!state.incTest.active) return;
+  if (!state.connected) {
+    simulateMeasurement();
+    return;
+  }
+  showError('');
+  try {
+    if (state.deviceInfo.hasCommandChar) {
+      await triggerSingleRemoteShot();
+    } else {
+      await client.readCharacteristic('basicMeasurement');
+    }
+  } catch (err) {
+    showError(`No se pudo capturar el ángulo: ${err.message}`);
+  }
 });
 
 els.btnReadBasic.addEventListener('click', async () => {
@@ -2332,7 +2514,11 @@ els.btnToggleRepTest.addEventListener('click', () => {
     }
     els.btnToggleRepTest.textContent = 'Detener';
     els.btnToggleRepTest.classList.add('is-active');
+    if (state.connected && state.deviceInfo.hasCommandChar) {
+      runRepAutoSequence();
+    }
   } else {
+    stopRepAutoFire();
     els.btnToggleRepTest.textContent = 'Iniciar 5 disparos';
     els.btnToggleRepTest.classList.remove('is-active');
   }
@@ -2340,6 +2526,7 @@ els.btnToggleRepTest.addEventListener('click', () => {
 });
 
 els.btnResetRepTest.addEventListener('click', () => {
+  stopRepAutoFire();
   state.repTest.active = false;
   state.repTest.samples = [];
   els.btnToggleRepTest.textContent = 'Iniciar 5 disparos';
